@@ -9,6 +9,13 @@ const BALANCE_STEPS=3;
 function rngOf(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 const pmod=(a,n)=>((a%n)+n)%n;
 
+/* The sea at the poles, in rows; two rows make a tile's height. Land keeps POLE rows from the top and the bottom,
+ * four tiles, and in a few scattered places comes as near as GAP rows, two tiles. */
+const POLE=8,GAP=4;
+function poles(w){
+  const g=w.noise(9,2),far=i=>Math.min(w.y[i],w.H-1-w.y[i]),band=i=>far(i)>=GAP&&far(i)<POLE,open=quant(g,band,.1),jag=quant(g,i=>far(i)>=POLE&&far(i)<POLE+2,.6);
+  return w.mask(i=>far(i)<GAP||band(i)&&g[i]<=open||far(i)>=POLE&&far(i)<POLE+2&&g[i]<jag)}
+
 class World{
   /* Tile i is row y = floor(i/C), x = 2*(i%C) + (y odd). Its sides touch its NE, SE, SW and NW tiles. */
   constructor(W,H,seed,wrap,sym){
@@ -49,7 +56,9 @@ class World{
     return out}
   /* signed east-west distance from fraction f of the width, in map heights */
   dx(i,f){let d=this.x[i]/this.W-f;if(this.wrap)d=pmod(d+.5,1)-.5;return d*this.W/this.H}
-  lat(i){return Math.abs(2*(this.y[i]+.5)/this.H-1)}
+  /* north to south, -1 to 1 over the part of the map that has land; past that in the sea at the poles */
+  yy(i){return(2*(this.y[i]+.5)/this.H-1)/(1-2*POLE/this.H)}
+  lat(i){return Math.abs(this.yy(i))}
   dist(m,max=9999,pass=null){
     const d=new Int32Array(this.n).fill(9999),q=[];for(let i=0;i<this.n;i++)if(m[i]){d[i]=0;q.push(i)}
     for(let h=0;h<q.length;h++){const i=q[h];if(d[i]>=max)continue;for(const b of this.nb){const j=b[i];if(j>=0&&d[j]===9999&&(!pass||pass(j))){d[j]=d[i]+1;q.push(j)}}}
@@ -64,7 +73,8 @@ class World{
     return[l,o.map(v=>c[v])]}
 }
 function quant(h,ok,frac){const v=[];for(let i=0;i<h.length;i++)if(ok(i))v.push(h[i]);if(!v.length)return 9;v.sort((a,b)=>a-b);return v[Math.max(0,Math.min(v.length-1,Math.floor((1-frac)*v.length)))]}
-const level=(w,h,land)=>{const q=quant(h,()=>true,land);return h.map(v=>v-q)};
+/* land gets this share of the whole map, but never more than nine tenths of what the poles leave */
+const level=(w,h,land)=>{const open=1-w.pole.reduce((a,b)=>a+b,0)/w.n,q=quant(h,i=>!w.pole[i],Math.min(.9,land/open));return h.map(v=>v-q)};
 const pos=v=>Math.max(v,0);
 
 /* ---- map scripts: make returns a height field, land where it is above 0. climate, where a script has one,
@@ -74,24 +84,24 @@ const MIDDLES=[['sea','Sea'],['tundra','Tundra'],['mountains','Mountains'],['des
 const SCRIPTS={
 terra:{name:'Terra',land:34,blurb:'Everyone starts in the Old World. A New World lies empty across the ocean.',make(w,o){
   const n=w.noise(3,6,.6),m=w.noise(2.1,3),e=w.noise(6,3),s=w.seed%7,a=w.W/w.H;w.old=w.mask(i=>Math.abs(w.dx(i,.3))<.335*a);
-  const h0=w.field(i=>{const yy=2*w.y[i]/w.H-1;return w.old[i]?1.7*n[i]+.5*m[i]-1.3*Math.abs(w.dx(i,.3)/(.33*a))**3-1.2*Math.abs(yy)**4
+  const h0=w.field(i=>{const yy=w.yy(i);return w.old[i]?1.7*n[i]+.5*m[i]-1.3*Math.abs(w.dx(i,.3)/(.33*a))**3-1.2*Math.abs(yy)**4
     :1.7*n[i]-1.5*Math.abs((w.dx(i,.8)/a+.16*m[i]+.05*Math.sin(yy*3+s))/.17)**2.5-1.1*Math.abs(yy)**5});
   const f=o.land,A=w.old.reduce((p,v)=>p+v,0),qo=quant(h0,i=>w.old[i],Math.min(.85,f*.68*w.n/A)),qn=quant(h0,i=>!w.old[i],Math.min(.85,f*.32*w.n/(w.n-A)));
   return w.field(i=>{const gap=Math.abs(Math.abs(w.dx(i,.3)/a)-.335);return gap<.025?-1:h0[i]-(w.old[i]?qo:qn)-pos(.09+.05*e[i]-gap)*14})}},
 continents:{name:'Continents+',land:33,blurb:'A few large continents with ocean between them, and islands off their shores.',make(w,o){
   const k=o.civs>=12?4:o.civs>=6?3:2,n=w.noise(3,6,.58),m=w.noise(1.6,2),isl=w.noise(9,3),off=w.rand(),a=w.W/w.H;
   const c=[...Array(k)].map((_,j)=>[off+(j+(w.rand()-.5)*.2)/k,(w.rand()-.5)*.35]);
-  const h=w.field(i=>{const yy=2*w.y[i]/w.H-1;let b=-9,near=9,sec=9;for(const[cx,cy]of c){const d=Math.hypot(w.dx(i,pmod(cx,1))/a*k/.52*.5*2,(yy-cy)/.95);b=Math.max(b,1-d);if(d<near){sec=near;near=d}else if(d<sec)sec=d}
+  const h=w.field(i=>{const yy=w.yy(i);let b=-9,near=9,sec=9;for(const[cx,cy]of c){const d=Math.hypot(w.dx(i,pmod(cx,1))/a*k/.52*.5*2,(yy-cy)/.95);b=Math.max(b,1-d);if(d<near){sec=near;near=d}else if(d<sec)sec=d}
     return 1.5*n[i]+.4*m[i]+.9*Math.min(b,.6)-1.6*pos(.22-(sec-near))/.22*.6-1.2*Math.abs(yy)**6});
   const l=level(w,h,o.land*.93),d=w.dist(w.mask(i=>l[i]>0)),q=quant(isl,i=>d[i]>=3&&d[i]<=9,.10);
   return w.field(i=>l[i]>0?l[i]:d[i]>=3&&d[i]<=9&&isl[i]>q?.05:l[i])}},
 pangaea:{name:'Pangaea',land:34,blurb:'One great landmass with ragged coasts, and a scatter of small islands.',make(w,o){
   const n=w.noise(3,6,.6),isl=w.noise(10,3),a=w.W/w.H;
-  const h=level(w,w.field(i=>{const yy=2*w.y[i]/w.H-1;return 1.25*n[i]-1.5*Math.hypot(w.dx(i,.5)/a/.40,yy/.92)**2.4}),o.land*.96);
+  const h=level(w,w.field(i=>{const yy=w.yy(i);return 1.25*n[i]-1.5*Math.hypot(w.dx(i,.5)/a/.40,yy/.92)**2.4}),o.land*.96);
   const [l,c]=w.label(w.mask(i=>h[i]>0)),big=w.mask(i=>l[i]===0),d=w.dist(big),q=quant(isl,i=>d[i]>=3,.03);
   return w.field(i=>l[i]===0?h[i]:l[i]>0?(c[l[i]]>45?-.2:h[i]):d[i]>=3&&isl[i]>q?.05:Math.min(h[i],-.01))}},
 inland_sea:{name:'Inland Sea',land:42,blurb:'Land all round one great sea. Coasts face each other across the middle.',make(w,o){
-  const n=w.noise(3,6,.55),a=w.W/w.H;return level(w,w.field(i=>{const yy=2*w.y[i]/w.H-1;return 1.3*n[i]+Math.min(Math.hypot(w.dx(i,.5)/a/.36,yy/.72)-1,.5)-(w.wrap?1.4*pos(.035-Math.abs(w.dx(i,0)/a))/.035:0)}),o.land)}},
+  const n=w.noise(3,6,.55),a=w.W/w.H;return level(w,w.field(i=>{const yy=w.yy(i);return 1.3*n[i]+Math.min(Math.hypot(w.dx(i,.5)/a/.36,yy/.72)-1,.5)-(w.wrap?1.4*pos(.035-Math.abs(w.dx(i,0)/a))/.035:0)}),o.land)}},
 fractal:{name:'Fractal',land:33,blurb:'Unplanned shapes: could be snaking continents, could be one twisted mass.',make(w,o){
   const n=w.noise(2.2,7,.62);return level(w,w.field(i=>n[i]-2.5*pos(w.lat(i)-.82)),o.land)}},
 lakes:{name:'Lakes',land:74,blurb:'Nearly all land, broken by many lakes. Little use for navies.',make(w,o){
@@ -117,11 +127,11 @@ hemispheres:{name:'Hemispheres',land:36,blurb:'Two great continents of the same 
   const q=[0,1].map(z=>quant(h,i=>west[i]===z,half/west.reduce((p,v)=>p+(v===z),0))),l=w.field(i=>far(i)>.222?-1:h[i]-q[west[i]]),d=w.dist(w.mask(i=>l[i]>0)),e=quant(isl,i=>d[i]>=3,.05);
   return w.field(i=>l[i]>0?l[i]:d[i]>=3&&isl[i]>e?.05:Math.min(l[i],-.01))}},
 ring:{name:'Ring',land:34,blurb:'A chain of lands joined end to end around a central sea. Two neighbours each, and a sea route to everyone.',make(w,o){
-  const k=Math.max(3,Math.min(o.civs,12)),n=w.noise(5,5,.55),ph=w.rand()*2*Math.PI,a=w.W/w.H,X=w.field(i=>w.dx(i,.5)/a/.5),Y=w.field(i=>2*(w.y[i]+.5)/w.H-1),r=w.field(i=>Math.hypot(X[i],Y[i])),no=i=>r[i]<.26||Math.abs(X[i])>.95;
+  const k=Math.max(3,Math.min(o.civs,12)),n=w.noise(5,5,.55),ph=w.rand()*2*Math.PI,a=w.W/w.H,X=w.field(i=>w.dx(i,.5)/a/.5),Y=w.field(i=>w.yy(i)),r=w.field(i=>Math.hypot(X[i],Y[i])),no=i=>r[i]<.26||Math.abs(X[i])>.95;
   const h=w.field(i=>no(i)?-9:.42*n[i]+.21+.085*Math.cos(k*Math.atan2(Y[i],X[i])+ph)-Math.abs(r[i]-.66)),q=quant(h,()=>true,o.land);
   return w.field(i=>no(i)?-1:Math.max(h[i]-q,.035-Math.abs(r[i]-.66-.05*n[i])))}},
 donut:{name:'Donut',land:50,blurb:'One round continent with nobody in the middle. Choose below what lies there.',make(w,o){
-  const n=w.noise(3.5,6,.55),a=w.W/w.H,r=w.field(i=>Math.hypot(w.dx(i,.5)/a/.5,2*(w.y[i]+.5)/w.H-1)+.12*n[i]),roll=Math.floor(w.rand()*MIDDLES.length);
+  const n=w.noise(3.5,6,.55),a=w.W/w.H,r=w.field(i=>Math.hypot(w.dx(i,.5)/a/.5,w.yy(i))+.12*n[i]),roll=Math.floor(w.rand()*MIDDLES.length);
   w.heart=r;w.middle=MIDDLES.some(m=>m[0]===o.middle)?o.middle:MIDDLES[roll][0];w.off=w.mask(i=>r[i]<.4);
   return level(w,w.field(i=>w.middle==='sea'&&r[i]<.36?-9:.95-r[i]+.35*n[i]*pos(r[i]-.45)),o.land)},
   climate:w=>({lat:w.field(i=>.02+.75*w.lat(i)),moist:w.field(()=>.24),paint(){
@@ -131,24 +141,24 @@ donut:{name:'Donut',land:50,blurb:'One round continent with nobody in the middle
       else if(m==='gold'){put(i,G,u[i]<.45?HILL:-1);if(w.over[i]<0&&v[i]<.6)w.bonus[i]=1}
       else if(!high(i)){if(m==='desert')put(i,D,-1);if(m==='tundra'){put(i,T,u[i]<.25?FOR:-1);if(u[i]<.25)w.pine[i]=1}}}}})},
 four_corners:{name:'Four Corners',land:50,blurb:'Four lands divided by arms of the sea, with a land bridge from each to the next. The civs are shared out evenly.',make(w,o){
-  const n=w.noise(4,6,.55),e=w.noise(5,3),a=w.W/w.H,X=w.field(i=>w.dx(i,.5)/a/.5+.05*e[i]),Y=w.field(i=>2*(w.y[i]+.5)/w.H-1+.08*e[i]),at=[0,1,2,3].map(()=>.4+.2*w.rand());
+  const n=w.noise(4,6,.55),e=w.noise(5,3),a=w.W/w.H,X=w.field(i=>w.dx(i,.5)/a/.5+.05*e[i]),Y=w.field(i=>w.yy(i)+.08*e[i]),at=[0,1,2,3].map(()=>.4+.2*w.rand());
   w.region=w.mask(()=>0);for(let i=0;i<w.n;i++)w.region[i]=(X[i]>0?1:0)+(Y[i]>0?2:0);
   const bridge=i=>Math.abs(X[i])<.16&&Math.abs(Math.abs(Y[i])-at[Y[i]>0?1:0])<.045||Math.abs(Y[i])<.16&&Math.abs(Math.abs(X[i])-at[X[i]>0?3:2])<.035;
   const h=w.field(i=>.6*n[i]+.35-3*pos(.13-Math.min(Math.abs(X[i]),Math.abs(Y[i])))/.12-1.2*pos(.42-Math.hypot(X[i],Y[i]))-3*pos(Math.abs(X[i])-.86)/.1-2*pos(Math.abs(Y[i])-.9)/.1),q=quant(h,()=>true,o.land);
   return w.field(i=>bridge(i)?Math.max(.05,h[i]-q):Math.min(Math.abs(X[i]),Math.abs(Y[i]))<.05?-1:h[i]-q)}},
 north_south:{name:'North vs South',land:60,blurb:'One broad continent cut in two by a belt of desert and mountains with a few green passes. Half the civs live on each side.',make(w,o){
-  const n=w.noise(3.2,6,.57),b=w.noise(2.5,4),a=w.W/w.H;w.belt=w.field(i=>(2*(w.y[i]+.5)/w.H-1+.3*b[i])/.17);w.off=w.mask(i=>Math.abs(w.belt[i])<1.25);w.region=w.mask(i=>w.belt[i]>0);
+  const n=w.noise(3.2,6,.57),b=w.noise(2.5,4),a=w.W/w.H;w.belt=w.field(i=>(w.yy(i)+.3*b[i])/.17);w.off=w.mask(i=>Math.abs(w.belt[i])<1.25);w.region=w.mask(i=>w.belt[i]>0);
   return level(w,w.field(i=>1.1*n[i]-1.5*Math.abs(w.dx(i,.5)/a/.47)**3.5-1.1*w.lat(i)**7+(Math.abs(w.belt[i])<1.3?.7:0)*pos(1-(w.dx(i,.5)/a/.45)**4)),o.land)},
   climate(w){const p=w.noise(5,2);return{lat:w.field(i=>.1+.85*w.lat(i)),moist:w.field(i=>Math.abs(w.belt[i])<1?p[i]>.3?.3:-1:.2),high:w.field(i=>Math.abs(w.belt[i])<.55?p[i]>.3?-.8:.65:-.1)}}},
 oval:{name:'Oval',land:40,blurb:'One compact continent with a solid middle and deep bays cut into its coast. A few islands lie offshore.',make(w,o){
   const n=w.noise(4,6,.55),isl=w.noise(10,3),a=w.W/w.H,k=6+Math.floor(w.rand()*4),t0=w.rand(),bay=[...Array(k)].map((_,j)=>[2*Math.PI*(t0+(j+.5*w.rand())/k),.42+.25*w.rand(),.07+.07*w.rand()]);
-  const h=level(w,w.field(i=>{const X=w.dx(i,.5)/a/.47,Y=(2*(w.y[i]+.5)/w.H-1)/.97,r=Math.hypot(X,Y),t=Math.atan2(Y,X);let cut=0;
+  const h=level(w,w.field(i=>{const X=w.dx(i,.5)/a/.47,Y=w.yy(i)/.97,r=Math.hypot(X,Y),t=Math.atan2(Y,X);let cut=0;
     for(const[u,to,wide]of bay){const d=Math.abs(pmod(t-u+Math.PI,2*Math.PI)-Math.PI)*r;if(r>to)cut=Math.max(cut,pos(1-d/(wide*(.4+1.6*(r-to))/.6)))}return .9-r+.2*n[i]-1.2*cut}),o.land*.96);
   const d=w.dist(w.mask(i=>h[i]>0)),q=quant(isl,i=>d[i]>=3,.06);return w.field(i=>h[i]>0?h[i]:d[i]>=3&&isl[i]>q?.05:Math.min(h[i],-.01))}},
 tiny_islands:{name:'Tiny Islands',land:20,blurb:'Hundreds of specks in a wide sea. Every civ has one small island and must sail for the rest.',make(w,o){
   const n=w.noise(13,3,.6),c=[],R=Math.sqrt(34/Math.PI*2);
   for(let t=0;c.length<o.civs;t++){const i=Math.floor(w.rand()*w.n);if(w.lat(i)<.78&&c.every(j=>gap(w,i,j)>=1.2*Math.sqrt(w.n*1.5/o.civs)*(1-t/5000)))c.push(i)}
-  w.homes=c;w.own=true;const d=w.field(i=>Math.min(...c.map(j=>gap(w,i,j)/R))),near=w.field(i=>c.reduce((b,j,z)=>gap(w,i,j)<gap(w,i,c[b])?z:b,0)),q=quant(n,i=>d[i]>1.6,Math.max(.03,(o.land*w.n-34*o.civs)/w.n));w.region=near;
+  w.homes=c;w.own=true;const d=w.field(i=>Math.min(...c.map(j=>gap(w,i,j)/R))),near=w.field(i=>c.reduce((b,j,z)=>gap(w,i,j)<gap(w,i,c[b])?z:b,0)),sea=w.mask(i=>d[i]>1.6&&!w.pole[i]&&w.lat(i)<=.93),q=quant(n,i=>sea[i],Math.max(.03,(o.land*w.n-34*o.civs)/sea.reduce((a,b)=>a+b,0)));w.region=near;
   return w.field(i=>d[i]<1.3?1+.45*n[i]-d[i]:d[i]<1.6||w.lat(i)>.93?-1:n[i]-q)}},
 highlands:{name:'Highlands',land:76,blurb:'Mountain ranges in every direction, with settled valleys between them. Little sea.',make(w,o){
   const n=w.noise(5,4,.55),m=w.noise(2.5,3);return level(w,w.field(i=>-n[i]-.7*m[i]-1.5*pos(w.lat(i)-.9)*4),o.land)},
@@ -167,7 +177,7 @@ ice_age:{name:'Ice Age',land:44,blurb:'Ice has taken all but the middle of the w
   const n=w.noise(3,6,.6);return level(w,w.field(i=>1.2*n[i]-1.5*pos(w.lat(i)-.88)*4+.25*Math.exp(-((w.lat(i)/.3)**2))),o.land)},
   climate:w=>({lat:w.field(i=>Math.min(1,.3+1.4*w.lat(i))),moist:w.field(()=>.2),trees:w.field(()=>-.04)})},
 tilted_axis:{name:'Tilted Axis',land:36,blurb:'The world lies on its side: tundra in the far north, heat and jungle in the far south.',make(w,o){
-  const n=w.noise(2.8,6,.6);return level(w,w.field(i=>n[i]-2.5*pos(w.lat(i)-.85)),o.land)},climate:w=>({lat:w.field(i=>1-(w.y[i]+.5)/w.H)})},
+  const n=w.noise(2.8,6,.6);return level(w,w.field(i=>n[i]-2.5*pos(w.lat(i)-.85)),o.land)},climate:w=>({lat:w.field(i=>pos(.5-.5*w.yy(i)))})},
 /* rolls: the seed decides what the sliders decide on other maps */
 shuffle:{name:'Shuffle',land:40,rolls:true,blurb:'No plan at all. The seed makes up the land, the climate, the hills, the mountains and the rivers.',make(w){
   const roll=(a,b)=>a+(b-a)*w.rand(),a=w.W/w.H,land=roll(.22,.62),
@@ -176,9 +186,9 @@ shuffle:{name:'Shuffle',land:40,rolls:true,blurb:'No plan at all. The seed makes
    lumps=[...Array(Math.floor(w.rand()*8))].map(()=>({x:w.rand(),y:roll(-.75,.75),r:roll(.12,.45),long:roll(.5,1.5),up:w.rand()<.3?-1:1}));
   w.roll={odd:w.rand()<.5,mid:roll(-.3,.3),temp:roll(-.18,.18),wet:roll(-.25,.25),peaks:roll(.3,2),hills:roll(.4,1.8),rivers:roll(.4,2)};
   /* broad land in some parts of the world and broken land in others, with lumps that raise or sink it */
-  return level(w,w.field(i=>{const Y=2*w.y[i]/w.H-1,t=1/(1+Math.exp(-9*(where[i]-split)));let v=1.3*(broad[i]*(1-t)+fine[i]*t)+chains*chain[i];
+  return level(w,w.field(i=>{const Y=w.yy(i),t=1/(1+Math.exp(-9*(where[i]-split)));let v=1.3*(broad[i]*(1-t)+fine[i]*t)+chains*chain[i];
     for(const l of lumps)v+=l.up*pull*Math.exp(-(((w.dx(i,l.x)/a*2*l.long)**2+((Y-l.y)/l.long)**2)/4/l.r**2));return v-10*pos(w.lat(i)-.88)}),land)},
-  climate(w){const r=w.roll,n=w.noise(1.4,2);return{lat:w.field(i=>r.odd?Math.min(1,Math.abs(.7*(2*w.y[i]/w.H-1)+1.3*n[i]+r.mid)):w.lat(i)),temp:w.field(()=>r.temp),moist:w.field(()=>r.wet),peaks:r.peaks,hills:r.hills,rivers:r.rivers}}},
+  climate(w){const r=w.roll,n=w.noise(1.4,2);return{lat:w.field(i=>r.odd?Math.min(1,Math.abs(.7*w.yy(i)+1.3*n[i]+r.mid)):w.lat(i)),temp:w.field(()=>r.temp),moist:w.field(()=>r.wet),peaks:r.peaks,hills:r.hills,rivers:r.rivers}}},
 };
 function gap(w,i,j){let d=Math.abs(w.x[i]-w.x[j]);if(w.wrap)d=Math.min(d,w.W-d);return Math.hypot(d,w.y[i]-w.y[j])}
 
@@ -373,8 +383,8 @@ function huts(w){
 function attempt(o,seed,rules){
   const S=SCRIPTS[o.script];if(S.rolls)o={...o,temp:0,wet:0,hills:1,mountains:1,rivers:1};let W=o.width,sym=null,wrap=o.wrap;
   if(S.sym){wrap=true;const n=o.civs,rot=n>=4,k=rot?Math.ceil(n/2):Math.max(n,2);W=Math.max(1,Math.round(W/(2*k)))*2*k;sym={k,rot}}
-  const w=new World(W,o.height,seed,wrap,sym),h=S.make(w,{...o,land:o.land/100}),n=w.n,K=S.climate?S.climate(w):{},add=(k,i)=>K[k]?K[k][i]:0;
-  const edge=w.sym?2:3;for(let i=0;i<n;i++)if(w.y[i]<edge||w.y[i]>=w.H-edge||!wrap&&(w.x[i]<2||w.x[i]>=W-2))h[i]=-1;
+  const w=new World(W,o.height,seed,wrap,sym),h=(w.pole=poles(w),S.make(w,{...o,land:o.land/100})),n=w.n,K=S.climate?S.climate(w):{},add=(k,i)=>K[k]?K[k][i]:0;
+  for(let i=0;i<n;i++)if(w.pole[i]||!wrap&&(w.x[i]<2||w.x[i]>=W-2))h[i]=-1;
   const L=w.mask(i=>h[i]>0);
   for(const[v,to]of[[1,0],[0,1]]){const[l,c]=w.label(w.mask(i=>L[i]===v));for(let i=0;i<n;i++)if(l[i]>=0&&c[l[i]]<3)L[i]=to}
   const lat=K.lat||w.field(i=>w.lat(i)),dc=w.dist(w.mask(i=>!L[i])),tn=w.noise(4,4),temp=w.field(i=>1-lat[i]**1.25*1.05+.16*tn[i]+.17*o.temp+add('temp',i));
