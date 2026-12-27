@@ -43,6 +43,17 @@ const NORMAL={settlers:1,workers:1,explorers:0,armor:0,gold:10};
 function begins(o,c){const k=o.cheat&&(c===0||o.cheat.ai)?{...NORMAL,...o.cheat}:NORMAL;return{units:[[0,k.settlers],[1,k.workers],[3,k.explorers],[21,k.armor]],gold:k.gold}}
 /* the game counts a civ's units by what the AI uses them for: the place of each count in the player's record */
 const ROLE={0:270,1:268,2:250,3:250,21:244};
+/* Rivers with their corners. gen.js marks the sides they run along (NE 2, SE 8, SW 32, NW 128). For a step north,
+ * east, south or west (1, 4, 16, 64) the game looks at a mark of its own: set where a river passes through the
+ * corner between the two tiles, not where one ends there. Without it the step costs no more than on dry land. */
+function crossings(w){
+  const v=Uint8Array.from(w.river);
+  for(let y=0;y<w.H;y++)for(let x=y&1;x<w.W;x+=2){
+    const n=w.at(x,y-2),e=w.at(x+1,y-1),s=w.at(x,y),q=w.at(x-1,y-1);if(n<0||e<0||s<0||q<0)continue;
+    const ne=w.river[n]&8,se=w.river[e]&32,sw=w.river[s]&128,nw=w.river[q]&2;
+    if((ne||se)&&(sw||nw)){v[n]|=16;v[s]|=1}
+    if((ne||nw)&&(se||sw)){v[e]|=64;v[q]|=4}}
+  return v}
 /* o.races: the civs in the game, the player's first; w.starts: where each begins */
 function writeSave(w,o){
   const facts=FACTS;
@@ -72,10 +83,10 @@ F.forEach((f,c)=>{army[c]=[...begins(o,c).units.slice(0,2),[f.king,kings],[2,f.s
   const good=facts.goods.map((_,g)=>w.good.reduce((a,v)=>a+(v===g),0)),b=o.barbarians,near=facts.sizes.map(z=>Math.abs(z.w*z.h-w.W*w.H)),size=near.indexOf(Math.min(...near));
   u.tag('WRLD').i(2).h(nc).tag('WRLD').i(164,lc.length,w.H,Math.max(2,Math.floor(w.mindist)-2),n,Math.round(100*(1-L.reduce((a,b)=>a+b,0)/w.n)),0,w.W,-1,...st).r(-1,31-n).i(w.seed,(w.wrap?1:0)|4);
   u.tag('WRLD').i(52,3,1,b,b,1,1,0,0,3,1,3,1,size);
-  const[TF,TX]=textures(w),top=new Map();units.forEach(([,,,s],k)=>top.set(s,k));
+  const river=crossings(w),[TF,TX]=textures(w),top=new Map();units.forEach(([,,,s],k)=>top.set(s,k));
   const OLD={11:9,12:10,13:11,9:8,10:6},old=k=>k in OLD?OLD[k]:k;
   for(let i=0;i<w.n;i++){const p=u.p,B=w.base[i],K=w.kind(i),ov=w.hut[i]?32:0,bo=(w.bonus[i]?1:0)|(st.includes(i)?8:0)|(w.snow[i]?16:0)|(w.pine[i]?32:0);
-    u.tag('TILE').i(36,w.river[i],w.good[i],top.has(i)?top.get(i):-1).y(TX[i],TF[i],0,0,ov,old(K)<<4|old(B),bo,0).i(-1).h(-1).h(L[i]?ll[i]:lc.length+wl[i]).h(6).h(-1).i(0);
+    u.tag('TILE').i(36,river[i],w.good[i],top.has(i)?top.get(i):-1).y(TX[i],TF[i],0,0,ov,old(K)<<4|old(B),bo,0).i(-1).h(-1).h(L[i]?ll[i]:lc.length+wl[i]).h(6).h(-1).i(0);
     u.tag('TILE').i(12,ov).y(0,K<<4|B,0,0,0,0).y(bo,0).tag('TILE').i(4,0).tag('TILE').i(128).at(p+84).i(seen[i],seen[i]).at(p+100).i(S[i]).r(-1,16).h(-1).at(p+212)}
   for(const c of lc)u.tag('CONT').i(8,1,c);for(const c of wc)u.tag('CONT').i(8,0,c);
   u.i(...good);
@@ -102,4 +113,4 @@ F.forEach((f,c)=>{army[c]=[...begins(o,c).units.slice(0,2),[f.king,kings],[2,f.s
 /* the game settings of an ordinary game. No list of playable civs, which means all of them: with a list, save editors take the save for a scenario */
 function gameRec(u,g){const A=(o,...x)=>u.at(g+o).i(...x);A(0,7333,1,1,0);
   for(const[o,x,k]of FACTS.gamerec)for(let q=0;q<k;q++)u.b[g+o+q]=x}
-if(typeof module!=='undefined')module.exports={writeSave,players,shuffled,seats,NORMAL,textures};
+if(typeof module!=='undefined')module.exports={writeSave,crossings,players,shuffled,seats,NORMAL,textures};
