@@ -47,6 +47,7 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid #fff;
 <div class="row two"><label for="aggression">AI aggression</label><select id="aggression"><option value="0">Least<option value="1">Less<option value="2">Normal<option value="3">More<option value="4">Most</select></div>
 <div class="row two"><label for="barbarians">Barbarians</label><select id="barbarians"><option value="-1">None<option value="0">Sedentary<option value="1">Roaming<option value="2">Restless<option value="3">Raging</select></div>
 <div class="row"><label for="civs">Civs in the game</label><input type="range" id="civs" min="2" max="31"><output for="civs"></output></div>
+<p class="note" id="advice"></p>
 <h2>Rivals</h2><div id="rivals"></div>
 <h2>Map</h2>
 <div class="row two"><label for="size">Size</label><select id="size"></select></div>
@@ -101,7 +102,7 @@ onmessage=({data:m})=>{try{
  else{const o=m.make,t=performance.now(),w=generate(o,STANDARD);if(!m.save){postMessage({id:m.id,ms:performance.now()-t,map:pack(w)});return}
   o.races=players(o);w.starts=seats(w,o);const b=writeSave(w,o);postMessage({saved:b,civ:o.races[0]},[b.buffer])}
 }catch(e){postMessage({id:m.id,error:e.message,thumb:m.thumb,saved:m.save&&null})}};
-function pack(w){const L=w.mask(i=>w.isLand(i));return{W:w.W,H:w.H,base:w.base,over:w.over,river:w.river,good:w.good,hut:w.hut,starts:w.starts,notes:w.notes,rare:w.pools?w.pools.rare:[],land:Math.round(100*L.reduce((a,b)=>a+b,0)/w.n),apart:Math.floor(w.mindist/2)}}
+function pack(w){const L=w.mask(i=>w.isLand(i));return{W:w.W,H:w.H,base:w.base,over:w.over,river:w.river,good:w.good,hut:w.hut,starts:w.starts,notes:w.notes,rare:w.pools?w.pools.rare:[],tiles:L.reduce((a,b)=>a+b,0),land:Math.round(100*L.reduce((a,b)=>a+b,0)/w.n),apart:Math.floor(w.mindist/2)}}
 `],{type:'text/javascript'})));
 let written;
 worker.onmessage=({data:m})=>{
@@ -123,9 +124,12 @@ function draw(c,m,s,spoil){
   for(let i=0;i<m.good.length;i++){const v=m.good[i];if(v<0)continue;const t=info.goods[v].type;if(t===0||t===2&&v>3)continue;const[x,y]=at(i),[bg,l]=t===1?m.rare.includes(v)?['#d0521f','R']:['#a63d8f','L']:R[v];g.beginPath();g.arc(x,y,s*.5,0,7);g.fillStyle=bg;g.fill();g.fillStyle=v===2?'#222':'#fff';g.fillText(l,x,y+.5)}
   g.lineWidth=Math.max(2,s/4);for(const i of m.starts){const[x,y]=at(i);g.beginPath();g.arc(x,y,s*.62,0,7);g.fillStyle='#e23b2e';g.fill();g.strokeStyle='#fff';g.stroke()}}
 /* a hidden map gives nothing away: not its picture, nor how it turned out */
-function show(){$('map').hidden=S.hide;$('unseen').hidden=!S.hide;$('spoil').disabled=busy||S.hide;if(!view)return;const m=view.map,s=Math.max(4,Math.min(16,Math.round(1500/m.W)));if(S.hide)$('map').width=$('map').height=1;else draw($('map'),m,s,$('spoil').checked);
+function show(){$('map').hidden=S.hide;$('unseen').hidden=!S.hide;$('spoil').disabled=busy||S.hide;$('advice').textContent=advise();if(!view)return;const m=view.map,s=Math.max(4,Math.min(16,Math.round(1500/m.W)));if(S.hide)$('map').width=$('map').height=1;else draw($('map'),m,s,$('spoil').checked);
   $('info').innerHTML='';const b=document.createElement('b');b.textContent=`${SCRIPTS[S.script].name}, ${m.W}×${m.H}`;
   $('info').append(b,S.hide?` · ${m.starts.length} civs`:` · ${m.land}% land · ${m.starts.length} civs, nearest starts about ${m.apart} tiles apart`+(m.notes.length?' · '+m.notes.join(' '):'')+($('spoil').checked?' · H horses, I iron, S saltpeter, C coal, L luxury'+(m.rare.length?', R rare luxury':''):''))}
+/* for a hidden map, the land that was asked for; a hidden Shuffle keeps even that to itself */
+function advise(){if(!view)return'';const m=view.map;if(S.hide&&SCRIPTS[S.script].rolls)return'Show the map to see how many AI civs suit it.';
+  const[a,b]=advice(m.W,m.H,S.hide?m.W*m.H/2*S.land/100:m.tiles);return`Recommended for this map: ${a} to ${b} AI civs, so ${a+1} to ${b+1} in the game with you.`}
 function say(t,k=''){$('msg').hidden=!t;$('msg').textContent=t;$('msg').className=k}
 function redraw(wait=120){clearTimeout(timer);$('make').disabled=true;req++;const id=req;$('stage').classList.add('busy');timer=setTimeout(()=>worker.postMessage({id,make:{...S}}),wait);clearTimeout(redraw.t);redraw.t=setTimeout(store,600)}
 const store=()=>fetch(API+'/settings',{method:'POST',body:JSON.stringify(S)}).catch(()=>{});

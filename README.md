@@ -13,6 +13,7 @@ It writes the 4000 BC save itself. It does not run the game or read any of its f
 - Civ colors that are easy to tell apart, above all between neighbors.
 - **Common and rare luxuries:** four kinds are near about half the civs each, and every civ has one. The other four are near only a few civs.
 - **Custom settings:** turn volcanoes off, or put rare luxuries on some of the islands.
+- Recommends a number of AI civs for the land on the map, going by the land per civ in an ordinary game at 70% water.
 - Shows how long the map and the save took to make.
 - Civs, rivals, difficulty, AI aggression, barbarians, victory conditions and rules.
 - **Cheat start:** extra settlers, workers, explorers, modern armor and gold.
