@@ -10,6 +10,7 @@ It writes the 4000 BC save itself. It does not run the game or read any of its f
 - **Strategic balance:** every civ gets horses, iron, saltpeter and coal within 3 tiles of its start.
 - **Legendary start:** every civ gets two different luxuries, one within 2 tiles and another within 5.
 - Sea resources only where a city could work them.
+- Civ colors that are easy to tell apart, above all between neighbors.
 - Civs, rivals, difficulty, AI aggression, barbarians, victory conditions and rules.
 - **Cheat start:** extra settlers, workers, explorers, modern armor and gold.
 

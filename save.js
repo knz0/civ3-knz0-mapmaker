@@ -54,12 +54,24 @@ function crossings(w){
     if((ne||se)&&(sw||nw)){v[n]|=16;v[s]|=1}
     if((ne||nw)&&(se||sw)){v[e]|=64;v[q]|=4}}
   return v}
+/* A color for each civ. The player keeps the civ's own. The others get colors that are easy to tell apart, above all
+ * from civs that start near them, and one of their civ's own where that costs nothing. Barbarians have color 0. */
+function colors(w,F,st){
+  const n=F.length,far=(a,b)=>FACTS.alike[Math.max(a,b)][Math.min(a,b)]/10,size=Math.sqrt(w.W*w.H),close=F.map((_,a)=>F.map((_,b)=>a===b?0:Math.max(0,1-gap(w,st[a],st[b])/(.6*size))));
+  const pair=(d,near)=>(d<10?200+60*(10-d):0)*(1+4*near)+12*near*Math.max(0,18-d),c=[F[0].color[0]];
+  const cost=(a,k)=>{const own=F[a].color.indexOf(k);let s=(own<0?45:own?4:0)+pair(far(k,0),0);for(let b=0;b<n;b++)if(b!==a&&c[b])s+=c[b]===k?1e6:pair(far(k,c[b]),close[a][b]);return s};
+  const best=a=>{let k=c[a]||0,s=k?cost(a,k):Infinity;for(let q=1;q<32;q++){const t=cost(a,q);if(t<s-1e-6){s=t;k=q}}return k};
+  for(let a=1;a<n;a++)c[a]=best(a);
+  for(let more=true,t=0;more&&t<40;t++){more=false;
+    for(let a=1;a<n;a++){const k=best(a);if(k!==c[a]){c[a]=k;more=true}}
+    for(let a=1;a<n;a++)for(let b=1;b<a;b++){const was=cost(a,c[a])+cost(b,c[b]);[c[a],c[b]]=[c[b],c[a]];if(cost(a,c[a])+cost(b,c[b])<was-1e-6)more=true;else[c[a],c[b]]=[c[b],c[a]]}}
+  return c}
 /* o.races: the civs in the game, the player's first; w.starts: where each begins */
 function writeSave(w,o){
   const facts=FACTS;
   const L=w.mask(i=>w.isLand(i)),[ll,lc]=w.label(L),[wl,wc]=w.label(w.mask(i=>!L[i]),1),nc=lc.length+wc.length,R=n=>Math.floor(w.rand()*n);
   const races=o.races,n=races.length,F=races.map(r=>facts.races.find(q=>q.id===r)),st=w.starts.slice(0,n),rnd=()=>R(2**31)|0;
-  const cols=new Set(),color=F.map(f=>{const c=[...f.color,...Array(31).keys()].find(c=>c&&!cols.has(c))||0;cols.add(c);return c});
+  const color=colors(w,F,st);
   const kings=o.bits>>12&1?7:o.bits>>11&1?1:0,units=[],army=[];  /* regicide: the leader is a unit; mass regicide: seven of them */
 F.forEach((f,c)=>{army[c]=[...begins(o,c).units.slice(0,2),[f.king,kings],[2,f.scout],...begins(o,c).units.slice(2)].filter(q=>q[1]);for(const[t,k]of army[c])for(let q=0;q<k;q++)units.push([c+1,f.id,t,st[c]])});
   const S=sight(w),seen=new Int32Array(w.n),cnt=[];
@@ -113,4 +125,4 @@ F.forEach((f,c)=>{army[c]=[...begins(o,c).units.slice(0,2),[f.king,kings],[2,f.s
 /* the game settings of an ordinary game. No list of playable civs, which means all of them: with a list, save editors take the save for a scenario */
 function gameRec(u,g){const A=(o,...x)=>u.at(g+o).i(...x);A(0,7333,1,1,0);
   for(const[o,x,k]of FACTS.gamerec)for(let q=0;q<k;q++)u.b[g+o+q]=x}
-if(typeof module!=='undefined')module.exports={writeSave,crossings,players,shuffled,seats,NORMAL,textures};
+if(typeof module!=='undefined')module.exports={writeSave,crossings,colors,players,shuffled,seats,NORMAL,textures};
