@@ -54,12 +54,12 @@ F.forEach((f,c)=>{army[c]=[...begins(o,c).units.slice(0,2),[f.king,kings],[2,f.s
   const S=sight(w),seen=new Int32Array(w.n),cnt=[];
   st.forEach((s,c)=>{let k=0;const see=t=>{if(t>=0&&!(seen[t]>>c+1&1)){seen[t]|=1<<c+1;k++}};see(s);for(const b of w.nb)see(b[s]);RING.forEach(([a,b],q)=>{if(S[s]>>q+9&1){const t=w.at(w.x[s]+a,w.y[s]+b);if(t>=0)see(t)}});cnt.push(k)});
   const u=new Out(40000+212*w.n+32*12500+n*20*nc*2+units.length*536);
-  /* file head, then the part a scenario would fill: an empty one, so the rules are the ones the player has */
+  /* file head, then the part a scenario would fill, as in an ordinary game: the rules are the ones the player has */
   u.tag('CIV3').y(0,0x1a,0x18,0,0,0,10,0,0,0);for(let k=0;k<16;k++)u.y(R(256));
-  u.tag('BIC ').i(524,8329).z(520);
+  u.tag('BIC ').i(524,8081).z(520);
   const h=u.p;u.tag('BICQVER#').i(1,720,0,0,12,8).at(h+736);
-  u.tag('GAME').i(1,7581,1,1,31);for(let k=1;k<=31;k++)u.i(k);
-  const g=h+736+8;u.at(g);gameRec(u,g);u.at(g+7585);
+  u.tag('GAME').i(1);
+  const g=h+736+8;u.at(g);gameRec(u,g);u.at(g+7337);
   /* the game in progress */
   const g2=u.p,B=(p,...x)=>u.at(g2+p).i(...x);u.tag('GAME');
   B(4,848,1+R(1000),27174927,o.bits,0,o.difficulty,0,units.length);B(52,-1,-1);B(72,rnd(),0,2,(2**(n+1)-1)|0,rnd());B(300,nc,n);B(596,50000,540,600+R(200),-1);B(808,5,1,20000,100000,66,66,10,5,5,100,25,1000);
@@ -99,7 +99,7 @@ F.forEach((f,c)=>{army[c]=[...begins(o,c).units.slice(0,2),[f.king,kings],[2,f.s
   u.tag('HIST').i(1,(2**(n+1)-2)|0,0,-4000,n);for(let k=1;k<=n;k++)u.i(k);u.z(12*n);
   u.tag('TUTR').i(92).z(92).tag('FAXX').i(88,0).r(-1,8).i(1,0).y(1,1,0,0,0,0,1,1).z(36).tag('RPLS').i(1).tag('RPLT').i(5,0).y(1,0,0,0,0,0,0,0,0).tag('PEER').i(24,0,0,0,-1,0,0);
   return u.b.subarray(0,u.p)}
-/* an empty scenario's game settings: every civ playable, the standard clock (years a turn) */
-function gameRec(u,g){const A=(o,...x)=>u.at(g+o).i(...x);A(0,7581,1,1,31);for(let k=1;k<=31;k++)u.i(k);
+/* the game settings of an ordinary game. No list of playable civs, which means all of them: with a list, save editors take the save for a scenario */
+function gameRec(u,g){const A=(o,...x)=>u.at(g+o).i(...x);A(0,7333,1,1,0);
   for(const[o,x,k]of FACTS.gamerec)for(let q=0;q<k;q++)u.b[g+o+q]=x}
 if(typeof module!=='undefined')module.exports={writeSave,players,shuffled,seats,NORMAL,textures};
