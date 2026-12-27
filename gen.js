@@ -168,6 +168,17 @@ ice_age:{name:'Ice Age',land:44,blurb:'Ice has taken all but the middle of the w
   climate:w=>({lat:w.field(i=>Math.min(1,.3+1.4*w.lat(i))),moist:w.field(()=>.2),trees:w.field(()=>-.04)})},
 tilted_axis:{name:'Tilted Axis',land:36,blurb:'The world lies on its side: tundra in the far north, heat and jungle in the far south.',make(w,o){
   const n=w.noise(2.8,6,.6);return level(w,w.field(i=>n[i]-2.5*pos(w.lat(i)-.85)),o.land)},climate:w=>({lat:w.field(i=>1-(w.y[i]+.5)/w.H)})},
+/* rolls: the seed decides what the sliders decide on other maps */
+shuffle:{name:'Shuffle',land:40,rolls:true,blurb:'No plan at all. The seed makes up the land, the climate, the hills, the mountains and the rivers.',make(w){
+  const roll=(a,b)=>a+(b-a)*w.rand(),a=w.W/w.H,land=roll(.22,.62),
+   broad=w.noise(roll(1.6,4),6,roll(.5,.65)),fine=w.noise(roll(5,11),4,.6),where=w.noise(1.5,2),chain=w.noise(roll(2,4),4,.5,true),
+   split=roll(-.25,.35),chains=w.rand()<.35?roll(.25,.6):0,pull=roll(.2,1.1),
+   lumps=[...Array(Math.floor(w.rand()*8))].map(()=>({x:w.rand(),y:roll(-.75,.75),r:roll(.12,.45),long:roll(.5,1.5),up:w.rand()<.3?-1:1}));
+  w.roll={odd:w.rand()<.5,mid:roll(-.3,.3),temp:roll(-.18,.18),wet:roll(-.25,.25),peaks:roll(.3,2),hills:roll(.4,1.8),rivers:roll(.4,2)};
+  /* broad land in some parts of the world and broken land in others, with lumps that raise or sink it */
+  return level(w,w.field(i=>{const Y=2*w.y[i]/w.H-1,t=1/(1+Math.exp(-9*(where[i]-split)));let v=1.3*(broad[i]*(1-t)+fine[i]*t)+chains*chain[i];
+    for(const l of lumps)v+=l.up*pull*Math.exp(-(((w.dx(i,l.x)/a*2*l.long)**2+((Y-l.y)/l.long)**2)/4/l.r**2));return v-10*pos(w.lat(i)-.88)}),land)},
+  climate(w){const r=w.roll,n=w.noise(1.4,2);return{lat:w.field(i=>r.odd?Math.min(1,Math.abs(.7*(2*w.y[i]/w.H-1)+1.3*n[i]+r.mid)):w.lat(i)),temp:w.field(()=>r.temp),moist:w.field(()=>r.wet),peaks:r.peaks,hills:r.hills,rivers:r.rivers}}},
 };
 function gap(w,i,j){let d=Math.abs(w.x[i]-w.x[j]);if(w.wrap)d=Math.min(d,w.W-d);return Math.hypot(d,w.y[i]-w.y[j])}
 
@@ -259,14 +270,16 @@ const pick=(w,a)=>a[Math.floor(w.rand()*a.length)];
 
 /* What every civ is promised, each on land nearer to it than to any other civ, in steps it can walk.
  * Strategic balance: horses, iron, saltpeter and coal within three. Legendary start: two different luxuries,
- * one within two steps, where the first city can work it, and one within five. Where the land has no place for one, a tile becomes a hill. */
+ * one within two steps, where the first city can work it, and one within five. Where the land has no place for one, a tile becomes a hill, or woods for a luxury that hills cannot hold. */
 const LEGEND=[2,5];
 const wanted=o=>[...(o.balance?STRATEGIC.map(z=>({g:z[0],d:BALANCE_STEPS})):[]),...(o.legendary?LEGEND.map(d=>({lux:true,d})):[])];
-function owned(w,o){const far=o.legendary?LEGEND[1]:BALANCE_STEPS,reach=w.starts.map(s=>around(w,s,far)),owner=new Map();
+function owned(w,o,far=o.legendary?LEGEND[1]:BALANCE_STEPS){const reach=w.starts.map(s=>around(w,s,far)),owner=new Map();
   reach.forEach((m,a)=>m.forEach((d,i)=>{const p=owner.get(i);if(!p||d<p[0])owner.set(i,[d,a])}));
   return reach.map((m,a)=>new Map([...m].filter(([i])=>owner.get(i)[1]===a)))}
+/* what can grow on flat grass to make it fit for a luxury: between them these hold every kind */
+const COVER=[HILL,FOR,JUN];
 function balance(w,o,rules){
-  const luxes=rules.goods.map((g,i)=>g.type===1?i:-1).filter(i=>i>=0);
+  const luxes=w.pools?w.pools.common:luxuries(rules);
   for(let round=0;round<12;round++){
     let changed=false;w.good.fill(-1);const st=new Set(w.starts.flatMap(s=>w.images(s))),mine=owned(w,o),first=w.starts.map(s=>new Set(works(w,s)));
     for(let a=0;a<(w.sym?1:w.starts.length);a++){
@@ -277,8 +290,9 @@ function balance(w,o,rules){
         want.sort((p,q)=>can(p).length-can(q).length||p.d-q.d);const n=want.shift();let c=can(n);
         if(!c.length){
           const all=free(n),flat=all.filter(([i])=>w.over[i]!==MTN&&w.over[i]!==HILL&&w.base[i]!==T),any=flat.length?flat:all;
-          if(!any.length||!kinds(n).some(g=>rules.allowed(HILL,g)))throw Error('no room for the strategic balance');
-          const t=pick(w,any);for(const z of w.images(t[0])){w.over[z]=HILL;w.base[z]=G;w.bonus[z]=0;w.pine[z]=0;w.snow[z]=0}changed=true;c=[t]}
+          const cover=COVER.find(v=>kinds(n).some(g=>rules.allowed(v,g)));
+          if(!any.length||cover===undefined)throw Error('no room for the strategic balance');
+          const t=pick(w,any);for(const z of w.images(t[0])){w.over[z]=cover;w.base[z]=G;w.bonus[z]=0;w.pine[z]=0;w.snow[z]=0}changed=true;c=[t]}
         const[i]=pick(w,c),g=kinds(n).find(g=>rules.allowed(w.kind(i),g));used.add(g);for(const z of w.images(i))w.good[z]=g}}
     if(changed){fix(w);tidy(w)}
     if(promise(w,rules,o).every(p=>p.ok))return}
@@ -291,6 +305,47 @@ function promise(w,rules,o=w.opt){
 /* after terrain changes: what no longer fits its ground goes */
 function tidy(w){for(let i=0;i<w.n;i++){if(w.base[i]!==G||w.over[i]>=0)w.bonus[i]=0;if(w.over[i]===FP&&w.base[i]!==D)w.over[i]=-1;if(w.over[i]===JUN&&w.base[i]!==G||w.over[i]===MARSH&&w.base[i]!==G)w.over[i]=-1}}
 
+/* Luxuries come in two pools, drawn anew for each map. Common kinds: each near about half the civs, and every civ has
+ * one. Rare kinds: each near one civ in eight, for half the civs at most, and never two near one civ. Near is within
+ * NEAR steps on land and nearer than to any other civ. Mirror has no pools: every civ there has the same land. */
+const NEAR=8,ISLAND=40;
+const luxuries=rules=>rules.goods.map((g,i)=>g.type===1?i:-1).filter(i=>i>=0);
+function pools(w,rules){const k=shuffle(w,luxuries(rules)),h=k.length>>1;return{common:k.slice(0,h),rare:k.slice(h)}}
+function spreadLuxuries(w,o,rules,free){
+  const{common,rare}=w.pools,size=Math.max(1,Math.round(2*[.6,1,1.6][o.resources])),civs=w.starts.map((_,a)=>a),zone=owned(w,o,NEAR).map(m=>[...m.keys()]);
+  /* a group of one kind on these tiles, counting what is there; flat grass takes a new cover where nothing fits */
+  const group=(tiles,g)=>{
+    let at=tiles.filter(i=>w.good[i]===g),n=at.length;
+    if(!n){let c=tiles.filter(i=>free(i,g));
+      if(!c.length){const v=COVER.find(v=>rules.allowed(v,g));c=tiles.filter(i=>w.base[i]===G&&w.over[i]<0&&w.good[i]<0&&!w.starts.includes(i));if(!c.length)return false;const i=pick(w,c);w.over[i]=v;w.bonus[i]=w.pine[i]=0;c=[i]}
+      const i=pick(w,c);w.good[i]=g;at=[i];n=1}
+    if(n<size){const d=w.dist(w.mask(i=>i===at[0]),3);for(const i of shuffle(w,tiles.filter(i=>d[i]<=3&&free(i,g))).slice(0,size-n))w.good[i]=g}
+    return true};
+  /* a legendary start has its two common kinds already. Otherwise the first two kinds share the civs out, and each other kind goes to any half */
+  const has=civs.map(a=>new Set(zone[a].map(i=>w.good[i]).filter(g=>common.includes(g)))),half=Math.ceil(civs.length/2);
+  if(!o.legendary){const c=shuffle(w,civs);common.forEach((g,k)=>{for(const a of k===0?c.slice(0,half):k===1?c.slice(half):shuffle(w,civs).slice(0,half))has[a].add(g)})}
+  civs.forEach(a=>{let any=false;for(const g of has[a])any=group(zone[a],g)||any;if(!any)common.some(g=>group(zone[a],g))});
+  const lucky=shuffle(w,civs).slice(0,civs.length>>1),each=Math.max(1,civs.length>>3);
+  for(let r=0;r<each;r++)for(const g of rare){const k=lucky.findIndex(a=>group(zone[a],g));if(k<0)break;lucky.splice(k,1)}
+  /* land no civ starts on: small islands, and the rest */
+  const[l,c]=w.label(w.mask(i=>w.isLand(i))),home=new Set(w.starts.map(i=>l[i])),lands=c.map(()=>[]);for(let i=0;i<w.n;i++)if(l[i]>=0)lands[l[i]].push(i);
+  const small=[],large=[];lands.forEach((t,k)=>{if(!home.has(k))(t.length<=ISLAND?small:large).push(t)});
+  const missing=()=>rare.filter(g=>!w.good.includes(g));
+  if(o.islands){
+    let left=small.length?Math.max(1,Math.round(small.length/4)):0,turn=[...missing(),...shuffle(w,rare.filter(g=>w.good.includes(g)))],placed=0;
+    const one=t=>{const k=turn.findIndex(g=>group(t,g));if(k<0)return false;turn.push(...turn.splice(k,1));placed++;return true};
+    for(const t of shuffle(w,small)){if(!left)break;if(one(t))left--}
+    if(small.length<4)large.forEach(one);
+    if(!placed)w.notes.push('This map has no islands for rare luxuries.')}
+  /* common kinds where no civ is near, about as thick as elsewhere; and the rare kinds no civ has */
+  const taken=new Set(zone.flat());if(o.islands)for(const i of small.flat())taken.add(i);
+  const wild=[];for(let i=0;i<w.n;i++)if(w.isLand(i)&&!taken.has(i))wild.push(i);
+  for(const g of missing()){const f=wild.filter(i=>free(i,g));if(f.length){const s=pick(w,f),d=w.dist(w.mask(i=>i===s),3);group(f.filter(i=>d[i]<=3),g)}}
+  for(let n=Math.round(wild.length/240);n>0;n--){const g=pick(w,common),f=wild.filter(i=>free(i,g));if(!f.length)continue;const s=pick(w,f),d=w.dist(w.mask(i=>i===s),3);
+    for(const i of[s,...shuffle(w,f.filter(i=>i!==s&&d[i]<=3)).slice(0,size-1)])w.good[i]=g}}
+/* which luxury kinds are near each civ */
+function nearby(w,o){return owned(w,o,NEAR).map(m=>new Set([...m.keys()].map(i=>w.good[i]).filter(g=>w.pools.common.includes(g)||w.pools.rare.includes(g))))}
+
 function resources(w,o,rules){
   const per=w.sym?w.images(0).length:1,rich=[.6,1,1.6][o.resources],keep=new Set(w.starts.flatMap(s=>w.images(s))),sea=workable(w),free=(i,g)=>w.good[i]<0&&(w.isLand(i)||sea[i])&&!keep.has(i)&&w.canon[i]===i&&rules.allowed(w.kind(i),g);
   const put=(g,f)=>{const c=[];for(let i=0;i<w.n;i++)if(free(i,g)&&(!f||f(i)))c.push(i);if(!c.length)return false;const i=pick(w,c);for(const z of w.images(i))w.good[z]=g;return true};
@@ -298,7 +353,8 @@ function resources(w,o,rules){
     const want=Math.max(2,Math.round(r.ratio/100*o.civs*.7*rich));let have=0;for(const v of w.good)have+=v===g;
     for(;have<want;have+=per){const d=w.dist(w.mask(i=>w.good[i]===g));if(!put(g,i=>d[i]>=9)&&!put(g))break}});
   const areas=o.civs>=8?2:1;
-  rules.goods.forEach((r,g)=>{if(r.type!==1)return;const n=Math.max(1,Math.round((3+Math.floor(w.rand()*3)+(o.civs>>3))*rich/per/areas));
+  if(w.pools)spreadLuxuries(w,o,rules,free);
+  else rules.goods.forEach((r,g)=>{if(r.type!==1)return;const n=Math.max(1,Math.round((3+Math.floor(w.rand()*3)+(o.civs>>3))*rich/per/areas));
     for(let a=0;a<areas;a++){const c=[];for(let i=0;i<w.n;i++)if(free(i,g))c.push(i);if(!c.length)break;const s=pick(w,c),z=new Uint8Array(w.n);z[s]=1;const d=w.dist(z,5);for(let q=0;q<n;q++)put(g,i=>d[i]<=5)}});
   /* gold rush: gold on the hills in the middle, cattle and wheat on the grass between */
   if(w.middle==='gold')for(let i=0;i<w.n;i++)if(w.heart[i]<.36&&w.good[i]<0&&w.isLand(i)){const g=w.over[i]===HILL?21:w.rand()<.5?19:20;if(w.rand()<(g===21?.7:.5)&&rules.allowed(w.kind(i),g))w.good[i]=g}
@@ -315,7 +371,7 @@ function huts(w){
   for(const i of shuffle(w,c)){if(n<=0)break;if(got.some(j=>gap(w,i,j)<8))continue;n--;for(const z of w.images(i)){w.hut[z]=1;got.push(z)}}}
 
 function attempt(o,seed,rules){
-  const S=SCRIPTS[o.script];let W=o.width,sym=null,wrap=o.wrap;
+  const S=SCRIPTS[o.script];if(S.rolls)o={...o,temp:0,wet:0,hills:1,mountains:1,rivers:1};let W=o.width,sym=null,wrap=o.wrap;
   if(S.sym){wrap=true;const n=o.civs,rot=n>=4,k=rot?Math.ceil(n/2):Math.max(n,2);W=Math.max(1,Math.round(W/(2*k)))*2*k;sym={k,rot}}
   const w=new World(W,o.height,seed,wrap,sym),h=S.make(w,{...o,land:o.land/100}),n=w.n,K=S.climate?S.climate(w):{},add=(k,i)=>K[k]?K[k][i]:0;
   const edge=w.sym?2:3;for(let i=0;i<n;i++)if(w.y[i]<edge||w.y[i]>=w.H-edge||!wrap&&(w.x[i]<2||w.x[i]>=W-2))h[i]=-1;
@@ -342,10 +398,12 @@ function attempt(o,seed,rules){
   if(K.paint){K.paint();fix(w);tidy(w)}
   rivers(w,ridge,K.rivers?{...o,rivers:o.rivers*K.rivers}:o);
   for(let i=0;i<n;i++)if(w.river[i]&&w.base[i]===D&&w.over[i]<0)w.over[i]=FP;
-  starts(w,o);
+  starts(w,o);w.pools=w.sym?null:pools(w,rules);
   if(o.balance||o.legendary)balance(w,o,rules);
   resources(w,o,rules);if(o.huts)huts(w);
   const bad=audit(w,o,rules);if(bad)throw Error(bad);
+  /* last of all, so that a seed gives the same map with and without them */
+  if(o.volcanoes===false)for(let i=0;i<n;i++)if(w.over[i]===VOLC)w.over[i]=MTN;
   if(W!==o.width)w.notes.push(`Mirror needs a width it can divide evenly, so this map is ${W} wide.`);
   if(w.spare)w.notes.push(`${o.civs} civs is an odd number, so one of the ${o.civs+w.spare} equal pieces has no owner.`);
   w.opt=o;return w}
@@ -358,8 +416,9 @@ function audit(w,o,rules){
     if(w.good[i]>=0&&!rules.allowed(w.kind(i),w.good[i]))return'resource on the wrong ground';
     for(const b of[2,8,32,128])if(w.river[i]&b){const q=w.nb[ACROSS[b][0]][i];if(q<0||!(w.river[q]&ACROSS[b][1]))return'broken river'}}
   if((o.balance||o.legendary)&&!promise(w,rules,o).every(p=>p.ok))return'strategic balance not met';
+  if(w.pools&&nearby(w,o).some(k=>!w.pools.common.some(g=>k.has(g))))return'a start without a luxury';
   return null}
 function generate(o,rules){
   let last;for(let t=0;t<12;t++)try{const w=attempt(o,(o.seed+t*7919)|0,rules);w.tries=t+1;return w}catch(e){last=e;if(!/room|settle|start|balance|ground|river/.test(e.message))throw e}
-  throw Error(/room|start|balance/.test(last.message)?`There is not enough good land for ${o.civs} civs on this map. Use a bigger map, more land or fewer civs.`:last.message)}
-if(typeof module!=='undefined')module.exports={generate,SCRIPTS,MIDDLES,gap,promise,works,World,STRATEGIC,D,P,G,T,COAST,SEA,OCEAN,HILL,MTN,VOLC,MARSH};
+  throw Error(/room|start|balance/.test(last.message)?`There is not enough good land for ${o.civs} civs on this map. Use a bigger map, ${SCRIPTS[o.script].rolls?'another seed':'more land'} or fewer civs.`:last.message)}
+if(typeof module!=='undefined')module.exports={generate,SCRIPTS,MIDDLES,gap,promise,nearby,works,World,STRATEGIC,D,P,G,T,COAST,SEA,OCEAN,HILL,MTN,VOLC,MARSH};
