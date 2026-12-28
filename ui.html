@@ -128,8 +128,8 @@ function show(){$('map').hidden=S.hide;$('unseen').hidden=!S.hide;$('spoil').dis
   $('info').innerHTML='';const b=document.createElement('b');b.textContent=`${SCRIPTS[S.script].name}, ${m.W}×${m.H}`;
   $('info').append(b,S.hide?` · ${m.starts.length} civs`:` · ${m.land}% land · ${m.starts.length} civs, nearest starts about ${m.apart} tiles apart`+(m.notes.length?' · '+m.notes.join(' '):'')+($('spoil').checked?' · H horses, I iron, S saltpeter, C coal, L luxury'+(m.rare.length?', R rare luxury':''):''))}
 /* for a hidden map, the land that was asked for; a hidden Shuffle keeps even that to itself */
-function advise(){if(!view)return'';const m=view.map;if(S.hide&&SCRIPTS[S.script].rolls)return'Show the map to see how many AI civs suit it.';
-  const[a,b]=advice(m.W,m.H,S.hide?m.W*m.H/2*S.land/100:m.tiles);return`Recommended for this map: ${a} to ${b} AI civs, so ${a+1} to ${b+1} in the game with you.`}
+function advise(){if(!view)return'';const m=view.map;if(S.hide&&SCRIPTS[S.script].rolls)return'Show the map to see how many civs suit it.';
+  const[a,b]=advice(m.W,m.H,S.hide?m.W*m.H/2*S.land/100:m.tiles);return`Recommended for this map: ${a+1} to ${b+1} civs in total, including you.`}
 function say(t,k=''){$('msg').hidden=!t;$('msg').textContent=t;$('msg').className=k}
 function redraw(wait=120){clearTimeout(timer);$('make').disabled=true;req++;const id=req;$('stage').classList.add('busy');timer=setTimeout(()=>worker.postMessage({id,make:{...S}}),wait);clearTimeout(redraw.t);redraw.t=setTimeout(store,600)}
 const store=()=>fetch(API+'/settings',{method:'POST',body:JSON.stringify(S)}).catch(()=>{});
