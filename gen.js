@@ -403,7 +403,8 @@ function attempt(o,seed,rules){
     if(mt[i]&&u1[i]<.07)w.over[i]=VOLC;if(w.over[i]===MTN&&temp[i]<.45&&u2[i]<.7)w.snow[i]=1;if(!L[i]||w.over[i]>=0)continue;
     const b=w.base[i],f=.8*f1[i]+.5*f2[i]+add('trees',i),jt=o.wet*.08;
     if(b===G&&temp[i]>.8&&moist[i]>.1&&f>-.10-jt)w.over[i]=JUN;else if(b===G&&moist[i]>.12&&f<-.24)w.over[i]=MARSH;
-    else if(b===G&&f>.14||b===P&&f>.24||b===T&&f>0){w.over[i]=FOR;if(u2[i]<.35)w.pine[i]=1}
+    /* tundra has pines only: without the mark the game draws leafy trees there */
+    else if(b===G&&f>.14||b===P&&f>.24||b===T&&f>0){w.over[i]=FOR;if(b===T||u2[i]<.35)w.pine[i]=1}
     else if(b===G&&u3[i]<.27)w.bonus[i]=1}
   if(K.paint){K.paint();fix(w);tidy(w)}
   rivers(w,ridge,K.rivers?{...o,rivers:o.rivers*K.rivers}:o);
