@@ -6,8 +6,12 @@ It writes the 4000 BC save itself. It does not run the game or read any of its f
 
 ## What it does
 
-- 27 map scripts: 3 vanilla maps, 18 custom shapes and 6 climates. One of them, Shuffle, leaves the land and the climate to the seed.
-- **Plus maps** (Pangaea+, Continents+, Archipelago+, Oval+): unclaimed lands, islands near and far, and two or three surprises the seed picks.
+- 30 map scripts: 3 vanilla maps, 19 custom shapes and 8 climates. One of them, Shuffle, leaves the land and the climate to the seed.
+- **Vanilla maps:** Pangaea, Continents and Archipelago follow the game's own rules for land. With the same seed, size and water setting (80%, 70% or 60%) they have the land an ordinary game has.
+- **Plus maps** (Pangaea+, Continents+, Archipelago+, Oval+): the same land, or an oval, with unclaimed lands, islands near and far, and two or three surprises the seed picks.
+- **Snake:** lands of every size joined by land bridges one tile wide, for chokepoints and canal cities.
+- **Horror and Horror-:** mostly tundra, desert, mountains and volcanoes, and good land round the capitals. On Horror-, yours is the capital without it.
+- **Rivers start in mountains,** as in the ordinary game. Can be turned off.
 - **Natural wonders:** a few rich spots away from every start, such as hills of gold or great fishing grounds. On for plus maps, a choice on others.
 - **Presets:** Vanilla, and your own.
 - **Strategic balance:** every civ gets the strategic resources you pick within 3 tiles of its start.
@@ -38,6 +42,7 @@ The result is `out/civ3-map-maker.exe`.
 
 | File | What it holds |
 | --- | --- |
+| `land.js` | The land of the vanilla maps, by our own version of the game's rules |
 | `gen.js` | The map scripts and the map generator |
 | `save.js` | Writes the save file |
 | `facts.js` | What the standard rules decide |

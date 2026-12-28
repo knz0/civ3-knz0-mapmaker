@@ -60,6 +60,7 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid #fff;
 <h2>Map</h2>
 <div class="row two"><label for="size">Size</label><select id="size"></select></div>
 <div class="row two" id="custom" hidden><span>Width × height</span><div class="pair"><input type="number" id="width" min="40" max="362" step="2" aria-label="Width">×<input type="number" id="height" min="40" max="362" step="2" aria-label="Height"></div></div>
+<div class="row two" id="waterbox" hidden><label for="water">Water</label><select id="water"></select></div>
 <div class="row"><label for="land">Land</label><input type="range" id="land" min="15" max="85"><output for="land"></output></div>
 <div class="row"><label for="temp">Temperature</label><input type="range" id="temp" min="-1" max="1" step=".25"><output for="temp"></output></div>
 <div class="row"><label for="wet">Rainfall</label><input type="range" id="wet" min="-1" max="1" step=".25"><output for="wet"></output></div>
@@ -70,6 +71,7 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid #fff;
 <div class="checks" style="margin-top:10px"><label><input type="checkbox" id="wrap">Wraps east to west</label><label><input type="checkbox" id="huts">Goody huts</label></div>
 <h2>Custom settings</h2>
 <label class="one"><input type="checkbox" id="volcanoes">Volcanoes</label><p class="note">When off, every volcano is an ordinary mountain.</p>
+<label class="one" style="margin-top:7px"><input type="checkbox" id="sources">Rivers start in mountains</label><p class="note">As in the ordinary game: fewer and longer rivers, each with a mountain at its source. When off, rivers can start anywhere.</p>
 <label class="one" style="margin-top:7px"><input type="checkbox" id="split">Common and rare luxuries</label><p class="note">Four kinds are near many civs, and four near only a few. When off, luxuries lie in clumps, as in the ordinary game.</p>
 <label class="one" style="margin-top:7px"><input type="checkbox" id="islands">Rare luxuries on islands</label><p class="note">About one small island in four holds a luxury that few civs start near. The other small islands hold none. Needs common and rare luxuries.</p>
 <label class="one" style="margin-top:7px"><input type="checkbox" id="wonders">Natural wonders</label><p class="note">A few rich spots away from every start, for whoever settles there first.</p>
@@ -94,7 +96,7 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid #fff;
 <div id="bar"><div id="info"></div>
 <label class="one"><input type="checkbox" id="hide">Hide map</label>
 <label class="one"><input type="checkbox" id="spoil">Starts and resources</label>
-<div class="pair"><label for="seed">Seed</label><input type="number" id="seed" min="0" max="999999999" style="width:118px"></div>
+<div class="pair"><label for="seed">Seed</label><input type="number" id="seed" min="0" max="2147483647" style="width:118px"></div>
 <button class="act" id="again">New map</button>
 <div class="keep"><label for="savename">Save as</label><input type="text" id="savename" maxlength="70" spellcheck="false" autocomplete="off"><button class="act" id="make">Make save</button></div><div id="took"></div></div></div>
 <div id="setup" hidden><form id="box" role="dialog" aria-labelledby="ask" onsubmit="return false"><h2 id="ask">Where are your Civ 3 saves?</h2>
@@ -107,15 +109,15 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid #fff;
 const $=id=>document.getElementById(id),API=location.pathname.replace(/\/$/,'');
 /* bits of the game's own Rules setting */
 const RULES=[[0,'Domination',1],[1,'Space race',1],[2,'Diplomatic',1],[3,'Conquest',1],[4,'Cultural',1],[16,'Wonder victory',0],[15,'Cultural conversions',1],[18,'Scientific leaders',1],[8,'Preserve random seed',1],[7,'Respawn AI players',0],[9,'Accelerated production',0],[10,'City elimination',0],[11,'Regicide',0],[12,'Mass regicide',0]];
-const NUM=['civ','difficulty','aggression','barbarians','civs','land','temp','wet','hills','mountains','rivers','resources','width','height','seed','luxuries'],BOX=['balance','legendary','wrap','huts','volcanoes','split','islands','wonders'],CHEAT=['settlers','workers','explorers','armor','gold'];
-let S={script:'terra',civ:0,difficulty:2,aggression:2,barbarians:1,civs:8,land:34,temp:0,wet:0,hills:1,mountains:1,rivers:1,resources:1,width:100,height:100,seed:Math.floor(Math.random()*1e9),balance:true,strategics:[...STRATEGIC],luxuries:2,ocn:'land',split:true,wonders:false,own:false,name:'',presets:[],preset:'',before:null,wrap:true,huts:true,volcanoes:true,islands:false,hide:false,size:2,middle:'random',legendary:false,cheat:{...NORMAL,ai:false},rivals:[],bits:RULES.reduce((a,r)=>a|(r[2]<<r[0]),0)};
+const NUM=['civ','difficulty','aggression','barbarians','civs','land','temp','wet','hills','mountains','rivers','resources','width','height','seed','luxuries'],BOX=['balance','legendary','wrap','huts','volcanoes','sources','split','islands','wonders'],CHEAT=['settlers','workers','explorers','armor','gold'];
+let S={script:'terra',civ:0,difficulty:2,aggression:2,barbarians:1,civs:8,land:34,temp:0,wet:0,hills:1,mountains:1,rivers:1,resources:1,width:100,height:100,seed:Math.floor(Math.random()*1e9),balance:true,strategics:[...STRATEGIC],luxuries:2,ocn:'land',split:true,wonders:false,own:false,name:'',presets:[],preset:'',before:null,water:1,wrap:true,huts:true,volcanoes:true,sources:true,islands:false,hide:false,size:2,middle:'random',legendary:false,cheat:{...NORMAL,ai:false},rivals:[],bits:RULES.reduce((a,r)=>a|(r[2]<<r[0]),0)};
 /* what a preset holds: the map, not who plays on it */
-const PRESET=['script','middle','size','width','height','civs','land','temp','wet','hills','mountains','rivers','resources','wrap','huts','volcanoes','balance','strategics','legendary','luxuries','split','islands','wonders','ocn'];
-const VANILLA={script:'vanilla_continents',middle:'random',size:2,width:100,height:100,civs:8,land:30,temp:0,wet:0,hills:1,mountains:1,rivers:1,resources:1,wrap:true,huts:true,volcanoes:true,balance:false,strategics:[...STRATEGIC],legendary:false,luxuries:2,split:false,islands:false,wonders:false,ocn:'size'};
+const PRESET=['script','middle','size','width','height','civs','land','water','temp','wet','hills','mountains','rivers','resources','wrap','huts','volcanoes','sources','balance','strategics','legendary','luxuries','split','islands','wonders','ocn'];
+const VANILLA={script:'vanilla_continents',middle:'random',size:2,width:100,height:100,civs:8,land:26,water:1,temp:0,wet:0,hills:1,mountains:1,rivers:1,resources:1,wrap:true,huts:true,volcanoes:true,sources:true,balance:false,strategics:[...STRATEGIC],legendary:false,luxuries:2,split:false,islands:false,wonders:false,ocn:'size'};
 const info=FACTS;let view=null,busy=false,req=0,timer;
 const worker=new Worker(URL.createObjectURL(new Blob([$('core').textContent+`
 onmessage=({data:m})=>{try{
- if(m.thumb){const s=SCRIPTS[m.thumb],w=generate({script:m.thumb,width:60,height:60,civs:4,land:s.land,temp:0,wet:0,hills:1,mountains:1,rivers:1,resources:1,huts:false,balance:false,wrap:true,seed:41},STANDARD);postMessage({thumb:m.thumb,map:pack(w)})}
+ if(m.thumb){const s=SCRIPTS[m.thumb],w=generate({script:m.thumb,width:60,height:60,civs:4,land:s.land,temp:0,wet:0,hills:1,mountains:1,rivers:1,resources:1,huts:false,balance:false,wrap:true,water:1,sources:true,seed:41},STANDARD);postMessage({thumb:m.thumb,map:pack(w)})}
  else{const o=m.make,t=performance.now(),w=generate(o,STANDARD);if(!m.save){postMessage({id:m.id,ms:performance.now()-t,map:pack(w)});return}
   o.races=players(o);w.starts=seats(w,o);const b=writeSave(w,o);postMessage({saved:b,civ:o.races[0]},[b.buffer])}
 }catch(e){postMessage({id:m.id,error:e.message,thumb:m.thumb,saved:m.save&&null})}};
@@ -176,7 +178,7 @@ function redraw(wait=120){clearTimeout(timer);$('make').disabled=true;req++;cons
 const store=()=>fetch(API+'/settings',{method:'POST',body:JSON.stringify(S)}).catch(()=>{});
 const words={temp:v=>v<0?'Cooler':v>0?'Warmer':'Normal',wet:v=>v<0?'Drier':v>0?'Wetter':'Normal',hills:v=>v?'×'+v:'None',mountains:v=>v?'×'+v:'None',rivers:v=>v?'×'+v:'None',land:v=>v+'%',civs:v=>v,luxuries:v=>v};
 const legend=()=>{const n=S.luxuries;return(n===1?'Every civ gets a luxury within 2 tiles of its start.':`Every civ gets ${n} different luxuries: one within 2 tiles of its start${n>4?', three more within 5, and the rest within 8':n>2?', the others within 5':', another within 5'}.`)+(n<5?'':n===8?' With all eight at home, there is little left to trade or explore for.':S.split?' This takes some of the rare kinds too.':'')};
-function sync(){for(const k of NUM)$(k).value=S[k];for(const k of BOX)$(k).checked=S[k];for(const k of CHEAT)$(k).value=S.cheat[k];$('ocn').value=S.ocn;$('own').checked=S.own;document.querySelectorAll('#strategics input').forEach(e=>e.checked=S.strategics.includes(+e.value));$('land').max=SCRIPTS[S.script].most||85;$('land').value=S.land;$('legend').textContent=legend();label();presets();$('ai').checked=S.cheat.ai;$('linked').checked=!!(S.bits>>6&1);$('middle').value=S.middle;$('middlebox').hidden=S.script!=='donut';$('normal').disabled=!cheats();
+function sync(){for(const k of NUM)$(k).value=S[k];for(const k of BOX)$(k).checked=S[k];for(const k of CHEAT)$(k).value=S.cheat[k];$('ocn').value=S.ocn;$('own').checked=S.own;document.querySelectorAll('#strategics input').forEach(e=>e.checked=S.strategics.includes(+e.value));$('waterbox').hidden=!SCRIPTS[S.script].game;$('water').value=S.water;$('land').max=SCRIPTS[S.script].most||85;$('land').value=S.land;$('legend').textContent=legend();label();presets();$('ai').checked=S.cheat.ai;$('linked').checked=!!(S.bits>>6&1);$('middle').value=S.middle;$('middlebox').hidden=S.script!=='donut';$('normal').disabled=!cheats();
   document.querySelectorAll('.row output').forEach(o=>{const k=o.htmlFor.value;o.textContent=SCRIPTS[S.script].rolls&&ROLLED.includes(k)?'Random':k in S.cheat?S.cheat[k]:words[k](S[k])});$('size').value=S.size;$('hide').checked=S.hide;$('custom').hidden=S.size!=='custom'&&S.size!==5;
   document.querySelectorAll('.scripts button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===S.script));$('blurb').textContent=SCRIPTS[S.script].blurb;lock();
   const r=$('rivals');while(r.children.length>S.civs-1)r.lastChild.remove();while(r.children.length<S.civs-1){const n=r.children.length,e=$('civ').cloneNode(true);e.id='rival'+n;e.setAttribute('aria-label','Rival '+(n+1));e.value=S.rivals[n]||0;e.onchange=()=>{S.rivals[n]=+e.value;dupes();redraw()};r.append(e)}
@@ -186,12 +188,13 @@ const ROLLED=['land','temp','wet','hills','mountains','rivers'];
 function lock(){const c=SCRIPTS[S.script];$('wrap').disabled=$('split').disabled=$('wonders').disabled=!!c.sym;$('islands').disabled=!!c.sym||!S.split;for(const k of ROLLED)$(k).disabled=!!c.rolls;$('luxuries').disabled=!S.legendary;document.querySelectorAll('#strategics input').forEach(e=>e.disabled=!S.balance);presets()}
 /* plus maps come with rare luxuries on islands and natural wonders; leaving them puts those two back as they were */
 function shape(k){const was=SCRIPTS[S.script],now=SCRIPTS[k];if(now.plus&&!was.plus){S.before=[S.islands,S.wonders];S.islands=S.split;S.wonders=true}else if(was.plus&&!now.plus){[S.islands,S.wonders]=S.before||[false,false];S.before=null}
-  S.script=k;S.land=now.land;sync();redraw(0)}
+  S.script=k;S.land=now.land;if(now.game)S.water=1;sync();redraw(0)}
 /* ---- the save's name: made up from the settings until one is typed ---- */
 const suggested=()=>{const r=info.races.find(x=>x.id===S.civ);return`${SCRIPTS[S.script].name} - ${r?r.leader:'Random civ'}, 4000 BC`},legal=t=>t.replace(/[\\/:*?"<>|\x00-\x1f]|[^\x20-\xff]/g,'');
 function label(){if(document.activeElement!==$('savename'))$('savename').value=S.name||suggested()}
 /* ---- presets ---- */
-const kept=n=>n==='Vanilla'?VANILLA:(S.presets.find(p=>p.name===n)||{}).map,same=(a,b)=>PRESET.every(k=>JSON.stringify(a[k])===JSON.stringify(b[k])),now=()=>{const o={};for(const k of PRESET)o[k]=S[k];return JSON.parse(JSON.stringify(o))};
+/* presets from before these settings keep the rivers and the share of land they were made with */
+const older=m=>m&&{water:-1,sources:false,...m},kept=n=>n==='Vanilla'?VANILLA:older((S.presets.find(p=>p.name===n)||{}).map),same=(a,b)=>PRESET.every(k=>JSON.stringify(a[k])===JSON.stringify(b[k])),now=()=>{const o={};for(const k of PRESET)o[k]=S[k];return JSON.parse(JSON.stringify(o))};
 let naming='';
 function presets(){const e=$('preset'),p=kept(S.preset),mine=!!p&&S.preset!=='Vanilla',off=p&&!same(p,S);if(!p)S.preset='';
   e.replaceChildren(...(p?[]:[new Option('None','')]),...['Vanilla',...S.presets.map(q=>q.name)].map(n=>new Option(n+(n===S.preset&&off?' (changed)':''),n)));e.value=S.preset;
@@ -210,8 +213,9 @@ function setup(){
   $('difficulty').append(...info.diffs.map((d,i)=>o(i,d)));$('size').append(...info.sizes.map((z,i)=>o(i,`${z.name} (${z.w}×${z.h})`)),o(5,'Custom'));
   for(const[b,n]of RULES){const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.value=b;c.onchange=()=>{S.bits=c.checked?S.bits|1<<b:S.bits&~(1<<b);redraw()};l.append(c,n);$('rules').append(l)}
   for(const k of NUM){const e=$(k);e.addEventListener(e.type==='range'?'input':'change',()=>{let v=+e.value;if(e.type==='number'){v=Math.round(Math.min(+e.max,Math.max(+e.min,v||0)));if(k!=='seed')v-=v%2}
-      if(k==='civ')S.rivals=S.rivals.map(r=>r===v?0:r);S[k]=v;
+      if(k==='land'&&SCRIPTS[S.script].game)S.water=-1;if(k==='civ')S.rivals=S.rivals.map(r=>r===v?0:r);S[k]=v;
       if((k==='width'||k==='height')&&S.width*S.height>131000){S[k]=Math.floor(131000/S[k==='width'?'height':'width']/2)*2}sync();redraw()})}
+  $('water').append(...WATERS.map((z,i)=>o(i,z.name+(i===1?' (normal)':''))),o(-1,'By the land slider'));$('water').onchange=()=>{S.water=+$('water').value;if(S.water>=0)S.land=WATERS[S.water].land;sync();redraw(0)};
   info.goods.forEach((g,v)=>{if(g.type!==2)return;const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.value=v;c.onchange=()=>{S.strategics=[...document.querySelectorAll('#strategics input')].filter(e=>e.checked).map(e=>+e.value);sync();redraw(0)};l.append(c,g.name);$('strategics').append(l)});
   $('ocn').onchange=()=>{S.ocn=$('ocn').value;sync();show();store()};$('own').onchange=()=>{S.own=$('own').checked;store()};
   $('savename').oninput=()=>{const e=$('savename'),t=legal(e.value);if(t!==e.value){const p=e.selectionStart-1;e.value=t;e.setSelectionRange(p,p)}S.name=t.trim()===suggested()?'':t.trim();clearTimeout(redraw.t);redraw.t=setTimeout(store,600)};
@@ -251,6 +255,6 @@ async function make(){
     say(`Saved as "${name}"${o.own?' in the map-maker folder':''}. Start Civ 3, choose Load Game, and pick it. You are ${me.leader} of ${me.name}${cheats()?', with your cheat start':''}.`,'good')
   }catch(e){say(lost(e),'bad')}
   document.querySelectorAll('#side input,#side select,#side button,#bar button,#bar input').forEach(e=>e.disabled=false);busy=false;$('hide').disabled=false;$('spoil').disabled=S.hide;lock();$('normal').disabled=!cheats();$('make').disabled=!view}
-(async()=>{fetch(API+'/hold').catch(()=>{});try{const s=await(await fetch(API+'/settings')).json();if(SCRIPTS[s.script])S={...S,...s,...(SCRIPTS[s.script].plus&&s.wonders===undefined?{wonders:true,islands:true,before:[!!s.islands,false]}:{}),mountains:s.mountains??s.hills??1,cheat:{...S.cheat,...s.cheat}}}catch{}
+(async()=>{fetch(API+'/hold').catch(()=>{});try{const s=await(await fetch(API+'/settings')).json();if(SCRIPTS[s.script])S={...S,...s,...(SCRIPTS[s.script].game&&s.water===undefined?{water:-1}:{}),...(SCRIPTS[s.script].plus&&s.wonders===undefined?{wonders:true,islands:true,before:[!!s.islands,false]}:{}),mountains:s.mountains??s.hills??1,cheat:{...S.cheat,...s.cheat}}}catch{}
   setup();try{const f=await(await fetch(API+'/folder')).json();folder=f.folder;$('path').value=f.folder||f.guess;ask(!folder)}catch(e){say(lost(e),'bad')}})();
 </script></body></html>

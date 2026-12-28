@@ -1,5 +1,6 @@
 'use strict';
 /* Map scripts for Civilization III: Conquests. generate(opt, rules) returns a World; save.js writes it. */
+if(typeof require!=='undefined'&&typeof module!=='undefined')Object.assign(globalThis,require('./land.js'));
 const D=0,P=1,G=2,T=3,FP=4,HILL=5,MTN=6,FOR=7,JUN=8,MARSH=9,VOLC=10,COAST=11,SEA=12,OCEAN=13;
 const DIRS=[['N',0,-2],['NE',1,-1],['E',2,0],['SE',1,1],['S',0,2],['SW',-1,1],['W',-2,0],['NW',-1,-1]];
 const kN=0,kNE=1,kE=2,kSE=3,kS=4,kSW=5,kW=6,kNW=7;
@@ -82,38 +83,36 @@ const pos=v=>Math.max(v,0);
  * changes what grows there: lat replaces the latitude; temp, moist and high are added to warmth, rain and
  * height; paint goes over the finished ground; peaks, hills, rivers multiply; trees widens forests and jungles. w.off marks land no civ starts on, w.region the parts that share the civs out.
  * group is where the page lists it (shapes if not said); plus marks the maps with surprises; most is the most land it can hold. ---- */
-const PANGAEA=(w,land)=>{const n=w.noise(3,6,.6),a=w.W/w.H;return level(w,w.field(i=>{const yy=w.yy(i);return 1.25*n[i]-1.5*Math.hypot(w.dx(i,.5)/a/.40,yy/.92)**2.4}),land)};
-const CONTINENTS=(w,land,civs)=>{
-  const k=civs>=12?4:civs>=6?3:2,n=w.noise(3,6,.58),m=w.noise(1.6,2),off=w.rand(),a=w.W/w.H,c=[...Array(k)].map((_,j)=>[off+(j+(w.rand()-.5)*.2)/k,(w.rand()-.5)*.35]);
-  return level(w,w.field(i=>{const yy=w.yy(i);let b=-9,near=9,sec=9;for(const[cx,cy]of c){const d=Math.hypot(w.dx(i,pmod(cx,1))/a*k/.52*.5*2,(yy-cy)/.95);b=Math.max(b,1-d);if(d<near){sec=near;near=d}else if(d<sec)sec=d}
-    return 1.5*n[i]+.4*m[i]+.9*Math.min(b,.6)-1.6*pos(.22-(sec-near))/.22*.6-1.2*Math.abs(yy)**6}),land)};
-const ARCHIPELAGO=(w,land)=>{const n=w.noise(5.5,5,.55),m=w.noise(2,2);return level(w,w.field(i=>n[i]+.25*m[i]-2.5*pos(w.lat(i)-.86)),land)};
+/* the land an ordinary game would have; the next seed's when this one has had SAME tries. exact: the finished map keeps it tile for tile */
+const SAME=6;
+const ordinary=(w,o,kind)=>{w.exact=true;w.landSeed=o.seed+7919*Math.floor(o.again/SAME)|0;return gameLand(w,w.landSeed,kind,o.water,o.land)};
 const OVAL=(w,land)=>{
   const n=w.noise(4,6,.55),a=w.W/w.H,k=6+Math.floor(w.rand()*4),t0=w.rand(),bay=[...Array(k)].map((_,j)=>[2*Math.PI*(t0+(j+.5*w.rand())/k),.42+.25*w.rand(),.07+.07*w.rand()]);
   return level(w,w.field(i=>{const X=w.dx(i,.5)/a/.47,Y=w.yy(i)/.97,r=Math.hypot(X,Y),t=Math.atan2(Y,X);let cut=0;
     for(const[u,to,wide]of bay){const d=Math.abs(pmod(t-u+Math.PI,2*Math.PI)-Math.PI)*r;if(r>to)cut=Math.max(cut,pos(1-d/(wide*(.4+1.6*(r-to))/.6)))}return .9-r+.2*n[i]-1.2*cut}),land)};
-/* a scatter of small islands off the coasts, over this share of the sea there */
-const scatter=(w,h,share,far)=>{const isl=w.noise(9,3),d=w.dist(w.mask(i=>h[i]>0)),sea=i=>d[i]>=3&&d[i]<=far,q=quant(isl,sea,share);return w.field(i=>h[i]>0?h[i]:sea(i)&&isl[i]>q?.05:Math.min(h[i],-.01))};
+/* a height field from a mask of land */
+const shaped=(w,m)=>w.field(i=>m[i]?1:-1);
 const MIDDLES=[['sea','Sea'],['tundra','Tundra'],['mountains','Mountains'],['desert','Desert'],['gold','Gold rush']];
 const SCRIPTS={
-vanilla_pangaea:{name:'Pangaea',group:'vanilla',land:30,blurb:'One great landmass with a few small islands, as in the ordinary game.',make(w,o){
-  const h=PANGAEA(w,o.land*.97),[l]=w.label(w.mask(i=>h[i]>0));return scatter(w,w.field(i=>l[i]===0?h[i]:Math.min(h[i],-.01)),.03,99)}},
-vanilla_continents:{name:'Continents',group:'vanilla',land:30,blurb:'A few continents with ocean between them, as in the ordinary game.',make(w,o){return scatter(w,CONTINENTS(w,o.land*.97,o.civs),.03,9)}},
-vanilla_archipelago:{name:'Archipelago',group:'vanilla',land:30,blurb:'Many islands of all sizes, as in the ordinary game.',make(w,o){return ARCHIPELAGO(w,o.land)}},
+vanilla_pangaea:{name:'Pangaea',group:'vanilla',game:true,land:26,blurb:'One great landmass, drawn by the rules of the ordinary game.',make:(w,o)=>shaped(w,ordinary(w,o,PANGAEA))},
+vanilla_continents:{name:'Continents',group:'vanilla',game:true,land:26,blurb:'Usually two continents with ocean between them, drawn by the rules of the ordinary game.',make:(w,o)=>shaped(w,ordinary(w,o,CONTINENTS))},
+vanilla_archipelago:{name:'Archipelago',group:'vanilla',game:true,land:26,blurb:'Islands of all sizes, drawn by the rules of the ordinary game.',make:(w,o)=>shaped(w,ordinary(w,o,ARCHIPELAGO))},
 terra:{name:'Terra',land:34,blurb:'Everyone starts in the Old World. A New World lies empty across the ocean.',make(w,o){
   const n=w.noise(3,6,.6),m=w.noise(2.1,3),e=w.noise(6,3),s=w.seed%7,a=w.W/w.H;w.old=w.mask(i=>Math.abs(w.dx(i,.3))<.335*a);
   const h0=w.field(i=>{const yy=w.yy(i);return w.old[i]?1.7*n[i]+.5*m[i]-1.3*Math.abs(w.dx(i,.3)/(.33*a))**3-1.2*Math.abs(yy)**4
     :1.7*n[i]-1.5*Math.abs((w.dx(i,.8)/a+.16*m[i]+.05*Math.sin(yy*3+s))/.17)**2.5-1.1*Math.abs(yy)**5});
   const f=o.land,A=w.old.reduce((p,v)=>p+v,0),qo=quant(h0,i=>w.old[i],Math.min(.85,f*.68*w.n/A)),qn=quant(h0,i=>!w.old[i],Math.min(.85,f*.32*w.n/(w.n-A)));
   return w.field(i=>{const gap=Math.abs(Math.abs(w.dx(i,.3)/a)-.335);return gap<.025?-1:h0[i]-(w.old[i]?qo:qn)-pos(.09+.05*e[i]-gap)*14})}},
-pangaea:{name:'Pangaea+',plus:true,land:34,blurb:'One great landmass, with unclaimed lands and islands out at sea. No two hold the same surprises.',make(w,o){return plus(w,o,land=>PANGAEA(w,land),['inland','bridge','valley','volcanoes','lakes','reach'])},climate:sights},
-continents:{name:'Continents+',plus:true,land:33,blurb:'A few large continents, with unclaimed lands and islands across the water. No two hold the same surprises.',make(w,o){return plus(w,o,land=>CONTINENTS(w,land,o.civs),['inland','bridge','valley','volcanoes','lakes','reach'])},climate:sights},
-archipelago:{name:'Archipelago+',plus:true,land:30,blurb:'Islands great and small, and some of the best lie empty. No two maps hold the same surprises.',make(w,o){return plus(w,o,land=>ARCHIPELAGO(w,land),['bridge','volcanoes','valley','lakes','reach'],12)},climate:sights},
+pangaea:{name:'Pangaea+',plus:true,game:true,land:26,blurb:'The land of an ordinary Pangaea, with unclaimed lands and islands out at sea. No two hold the same surprises.',make(w,o){return plus(w,o,()=>ordinary(w,o,PANGAEA),['inland','bridge','valley','volcanoes','lakes','reach'])},climate:sights},
+continents:{name:'Continents+',plus:true,game:true,land:26,blurb:'The land of ordinary Continents, with unclaimed lands and islands across the water. No two hold the same surprises.',make(w,o){return plus(w,o,()=>ordinary(w,o,CONTINENTS),['inland','bridge','valley','volcanoes','lakes','reach'])},climate:sights},
+archipelago:{name:'Archipelago+',plus:true,game:true,land:26,blurb:'The islands of an ordinary Archipelago, and more besides. Some of the best lie empty. No two maps hold the same surprises.',make(w,o){return plus(w,o,()=>ordinary(w,o,ARCHIPELAGO),['bridge','volcanoes','valley','lakes','reach'])},climate:sights},
 oval:{name:'Oval+',plus:true,land:40,blurb:'One compact continent with deep bays, and more to find across the water. No two hold the same surprises.',make(w,o){return plus(w,o,land=>OVAL(w,land),['inland','bridge','valley','volcanoes','lakes'])},climate:sights},
 inland_sea:{name:'Inland Sea',land:42,blurb:'Land all round one great sea. Coasts face each other across the middle.',make(w,o){
   const n=w.noise(3,6,.55),a=w.W/w.H;return level(w,w.field(i=>{const yy=w.yy(i);return 1.3*n[i]+Math.min(Math.hypot(w.dx(i,.5)/a/.36,yy/.72)-1,.5)-(w.wrap?1.4*pos(.035-Math.abs(w.dx(i,0)/a))/.035:0)}),o.land)}},
 fractal:{name:'Fractal',land:33,blurb:'Unplanned shapes: could be snaking continents, could be one twisted mass.',make(w,o){
   const n=w.noise(2.2,7,.62);return level(w,w.field(i=>n[i]-2.5*pos(w.lat(i)-.82)),o.land)}},
+snake:{name:'Snake',land:33,most:46,blurb:'Lands of every size on one long chain, joined by bridges of land one tile wide. Hold a bridge, or build a city there and sail through.',make:snake,
+  climate:w=>({paint(){for(let i=0;i<w.n;i++){if(w.over[i]===VOLC&&w.nb.some(b=>b[i]>=0&&!w.isLand(b[i])))w.over[i]=MTN;if(w.bridge[i]){w.over[i]=-1;w.snow[i]=w.pine[i]=0}}}})},
 lakes:{name:'Lakes',land:74,blurb:'Nearly all land, broken by many lakes. Little use for navies.',make(w,o){
   const n=w.noise(9,4,.55),m=w.noise(3,3);return level(w,w.field(i=>-Math.max(n[i]*1.25,n[i]+.45*m[i])),o.land)}},
 islands:{name:'Island Chains',land:26,blurb:'Long arcs of islands, each civ on a home island. Everything goes by sea.',make(w,o){
@@ -186,6 +185,8 @@ ice_age:{name:'Ice Age',group:'climates',land:44,blurb:'Ice has taken all but th
   climate:w=>({lat:w.field(i=>Math.min(1,.3+1.4*w.lat(i))),moist:w.field(()=>.2),trees:w.field(()=>-.04)})},
 tilted_axis:{name:'Tilted Axis',group:'climates',land:36,blurb:'The world lies on its side: tundra in the far north, heat and jungle in the far south.',make(w,o){
   const n=w.noise(2.8,6,.6);return level(w,w.field(i=>n[i]-2.5*pos(w.lat(i)-.85)),o.land)},climate:w=>({lat:w.field(i=>pos(.5-.5*w.yy(i)))})},
+horror:{name:'Horror',group:'climates',land:44,blurb:'Tundra, desert, mountains and volcanoes. Every capital has good land around it, and little of the rest is worth having.',make:harsh,climate:horror},
+horror_minus:{name:'Horror-',group:'climates',land:44,minus:true,blurb:'The same bad world, and the other civs start on its good land. You don\u2019t.',make:harsh,climate:horror},
 /* rolls: the seed decides what the sliders decide on other maps */
 shuffle:{name:'Shuffle',land:40,rolls:true,blurb:'No plan at all. The seed makes up the land, the climate, the hills, the mountains and the rivers.',make(w){
   const roll=(a,b)=>a+(b-a)*w.rand(),a=w.W/w.H,land=roll(.22,.62),
@@ -199,10 +200,12 @@ shuffle:{name:'Shuffle',land:40,rolls:true,blurb:'No plan at all. The seed makes
   climate(w){const r=w.roll,n=w.noise(1.4,2);return{lat:w.field(i=>r.odd?Math.min(1,Math.abs(.7*w.yy(i)+1.3*n[i]+r.mid)):w.lat(i)),temp:w.field(()=>r.temp),moist:w.field(()=>r.wet),peaks:r.peaks,hills:r.hills,rivers:r.rivers}}},
 };
 /* ---- plus maps: a main land, lands no civ starts on, two or three surprises, and islands near and far ---- */
-function plus(w,o,main,pool,crumb=45){
+/* The game's land stays as it is and the rest comes on top; other main lands leave room for the rest. */
+function plus(w,o,main,pool){
+  const crumb=45;
   const size=w.n/5000,roll=(a,b)=>a+(b-a)*w.rand(),lands=size<.5?1:1+Math.floor(w.rand()*3),isles=Math.max(6,Math.round(15*size)),big=Math.min(1.4,Math.max(.7,Math.sqrt(size))),
    open=w.mask(i=>!w.pole[i]&&(w.wrap||w.x[i]>3&&w.x[i]<w.W-4)),rough=w.noise(8,4,.6);
-  const h=main(Math.max(.08,o.land-(lands*75*big+isles*11)/w.n)),[l,c]=w.label(w.mask(i=>h[i]>0)),m=w.mask(i=>l[i]>=0&&c[l[i]]>=crumb&&open[i]);
+  const h=main(Math.max(.08,o.land-(lands*75*big+isles*11)/w.n)),[l,c]=w.label(w.mask(i=>h[i]>0)),m=w.mask(i=>l[i]>=0&&(w.exact||c[l[i]]>=crumb&&open[i]));
   let sea,shore;const look=()=>{sea=w.dist(w.mask(i=>m[i]));shore=w.dist(w.mask(i=>!m[i]))},put=(t,v)=>{for(const i of t)m[i]=v;look()},where=f=>{const c=[];for(let i=0;i<w.n;i++)if(open[i]&&f(i))c.push(i);return c};
   /* the tiles of a round, ragged patch about c, as far as ok lets it reach */
   const patch=(c,size,ok)=>{const R=Math.sqrt(size*2/Math.PI),t=[c],seen=new Set(t);if(!ok(c))return[];
@@ -242,6 +245,107 @@ function sights(w){return{paint(){
     for(let i=0;i<w.n;i++){const d=gap(w,i,c)/R;if(d>=1||!w.isLand(i))continue;const t=Math.atan2(w.y[i]-w.y[c],w.dx(i,w.x[c]/w.W)*w.H),pass=ways.some(a=>Math.abs(pmod(t-a+Math.PI,2*Math.PI)-Math.PI)<.32);
       if(d<.62){put(i,u[i]<.15?FOR:-1);if(w.over[i]<0&&v[i]<.6)w.bonus[i]=1}else if(pass)put(i,-1);else put(i,u[i]<.85?MTN:HILL)}}
   for(const i of w.cones)if(w.isLand(i))put(i,VOLC)}}}
+/* ---- Snake: lands of very different size, kept apart by sea, then joined by bridges one tile wide ---- */
+const BRIDGE_REACH=9,BRIDGE_LOOP=6;
+function snake(w,o){
+  const{n,W,H}=w,many=Math.max(6,Math.round(n/114)),wide=(a,b)=>{let d=b-a;if(w.wrap)d=pmod(d+W/2,W)-W/2;return d};
+  const n1=w.noise(3.2,6,.6),n2=w.noise(8,4,.6),bx=w.noise(5,4,.6),by=w.noise(5,4,.6),big=w.noise(1.6,2),room=Math.sqrt(W*H/many),c=[];
+  for(let t=0;c.length<many&&t<20000;t++){const p=[w.rand()*W,5+w.rand()*(H-10),.55+1.1*w.rand()**1.6];if(c.every(q=>Math.hypot(wide(p[0],q[0]),p[1]-q[1])>room*(.8-.00003*t)*(p[2]+q[2])/2))c.push(p)}
+  const whose=new Int32Array(n),edge=i=>Math.min(w.y[i],H-1-w.y[i],w.wrap?99:w.x[i],w.wrap?99:W-1-w.x[i]),open=w.mask(i=>!w.pole[i]&&edge(i)>=3);
+  const h=w.field(i=>{const X=w.x[i]+26*bx[i],Y=w.y[i]+26*by[i];let a=99,b=99;c.forEach((p,j)=>{const d=Math.hypot(wide(X,p[0]),Y-p[1])/p[2];if(d<a){b=a;a=d;whose[i]=j}else if(d<b)b=d});
+    return open[i]?1.9*n1[i]+1.1*n2[i]+.5*big[i]+.085*Math.min(b-a,7)-.022*a-.12*pos(8-edge(i)):-9});
+  /* no two lands touch; the cut is the height that leaves the land asked for */
+  const m=new Uint8Array(n),cut=v=>{let k=0;for(let i=0;i<n;i++)m[i]=h[i]>v?1:0;for(let i=0;i<n;i++){if(m[i]&&w.nb.some(b=>b[i]>=0&&m[b[i]]&&whose[b[i]]!==whose[i]))m[i]=0;k+=m[i]}return k/n};
+  let lo=-3,hi=3;for(let q=0;q<18;q++){const v=(lo+hi)/2;if(cut(v)>o.land)lo=v;else hi=v}cut(hi);
+  for(let i=0;i<n;i++)if(m[i]&&w.nb.filter(b=>b[i]>=0&&m[b[i]]).length<2)m[i]=0;
+  {const[l,s]=w.label(w.mask(i=>!m[i]),1);for(let i=0;i<n;i++){if(m[i]||s[l[i]]>=3)continue;const own=new Set(w.nb.map(b=>b[i]).filter(j=>j>=0&&m[j]).map(j=>whose[j]));if(own.size===1){m[i]=1;whose[i]=[...own][0]}}}
+  {const[l,s]=w.label(m);for(let i=0;i<n;i++)if(m[i]&&s[l[i]]<9)m[i]=0}
+  const[land,size]=w.label(m),bridge=w.bridge=new Uint8Array(n),steps=(i,j)=>{const x=wide(w.x[i],w.x[j]),y=w.y[j]-w.y[i];return[(x+y)/2,(y-x)/2]},length=(i,j)=>Math.max(...steps(i,j).map(Math.abs));
+  /* the narrowest place between each two lands */
+  const best=new Map();
+  for(let i=0;i<n;i++)if(m[i]&&w.nb.some(b=>b[i]>=0&&!m[b[i]]))for(let u=-BRIDGE_REACH;u<=BRIDGE_REACH;u++)for(let v=-BRIDGE_REACH;v<=BRIDGE_REACH;v++){
+    const j=w.at(w.x[i]+u-v,w.y[i]+u+v);if(j<0||land[j]<=land[i])continue;const d=Math.max(Math.abs(u),Math.abs(v))+.5*w.rand(),k=land[i]*size.length+land[j],was=best.get(k);if(!was||d<was[0])best.set(k,[d,i,j])}
+  const ways=[...best.values()].sort((a,b)=>a[0]-b[0]);
+  const line=(i,j)=>{const[u,v]=steps(i,j),d=length(i,j),t=[];for(let k=1;k<=d;k++){const p=Math.round(u*k/d),q=Math.round(v*k/d);t.push(w.at(w.x[i]+p-q,w.y[i]+p+q))}return t};
+  /* each water beside the bridge has to stay larger than a lake */
+  const seas=t=>{const done=new Set();for(const z of t)for(const b of w.nb){const s=b[z];if(s<0||m[s]||bridge[s]||done.has(s))continue;const q=[s],seen=new Set(q);
+    for(const a of q){if(seen.size>40)break;for(const k of[kNE,kSE,kSW,kNW]){const j=w.nb[k][a];if(j>=0&&!m[j]&&!bridge[j]&&!seen.has(j)){seen.add(j);q.push(j)}}}if(seen.size<=20)return false;for(const a of seen)done.add(a)}return true};
+  const mids=[],doors=size.map(()=>0),lay=([,i,j],loose)=>{
+    const d=length(i,j),x=wide(w.x[i],w.x[j]),y=w.y[j]-w.y[i],far=Math.hypot(x,y),routes=[];
+    if(d>=4)for(let q=0;q<6;q++){const f=.3+.4*w.rand(),off=(w.rand()<.5?-1:1)*(1+.35*d*w.rand()),X=Math.round(w.x[i]+x*f-y/far*off);let Y=Math.round(w.y[i]+y*f+x/far*off);if((X+Y)&1)Y++;const mid=w.at(X,Y);if(mid>=0)routes.push([...line(i,mid),...line(mid,j)])}
+    routes.push(line(i,j));
+    for(const r of routes){
+      const t=[...new Set(r)].filter(z=>z!==j),on=new Set(t);
+      if(!t.length||t.some((z,k)=>z<0||!open[z]||m[z]||bridge[z]||w.nb.some(b=>{const q=b[z];return q>=0&&(bridge[q]||m[q]&&(k>0&&k<t.length-1||land[q]!==land[i]&&land[q]!==land[j]))})||w.nb.filter(b=>on.has(b[z])).length>2))continue;
+      for(const z of t)bridge[z]=1;if(!loose&&!seas(t)){for(const z of t)bridge[z]=0;continue}
+      mids.push(t[t.length>>1]);doors[land[i]]++;doors[land[j]]++;return true}
+    return false};
+  /* first one chain through all the lands, then bridges that close loops, so that ships cannot sail round */
+  const root=size.map((_,k)=>k),find=k=>root[k]===k?k:root[k]=find(root[k]),rest=[];
+  for(const v of ways){const a=find(land[v[1]]),b=find(land[v[2]]);if(a!==b&&lay(v))root[a]=b;else rest.push(v)}
+  for(const v of rest){if(v[0]>BRIDGE_LOOP)continue;const mid=line(v[1],v[2])[length(v[1],v[2])>>1];if(mid>=0&&!mids.some(z=>gap(w,z,mid)<5))lay(v)}
+  for(let i=0;i<n;i++)if(bridge[i])m[i]=1;
+  const[l,s]=w.label(m);for(let i=0;i<n;i++)if(l[i]>0){if(s[l[i]]>=40)throw Error('no room for the bridges');m[i]=0}
+  /* civs start on the larger lands, with two ways out where there are enough of those */
+  const least=Math.min(45,.25*o.land*n/o.civs),doorsOf=o.again>5?1:2;w.off=w.mask(i=>bridge[i]||m[i]&&(size[land[i]]<least||doors[land[i]]<doorsOf));
+  w.exact=true;w.hold=bridge.slice();w.joined=true;return shaped(w,m)}
+
+/* ---- Horror: bad ground, with good land round the capitals and in a few pockets between them ---- */
+const GOOD_LEAST=.25,GOOD_MOST=.3,HOME_STEPS=3,EXILE=6;
+function harsh(w,o){w.civs=o.civs;w.minus=o.script==='horror_minus';const n=w.noise(3,6,.58),m=w.noise(1.5,2);return level(w,w.field(i=>n[i]+.4*m[i]-2.5*pos(w.lat(i)-.86)),o.land)}
+const isBad=(w,i)=>w.over[i]===MTN||w.over[i]===VOLC||(w.base[i]===D||w.base[i]===T)&&w.over[i]!==FP;
+function horror(w){
+  const cold=w.noise(2.4,3),good=w.noise(6,5,.6),ridge=w.noise(4.5,5,.55,true),hill=w.noise(9,3),u=w.random(),v=w.random();w.worth=good;
+  return{rivers:.6,paint(){
+    const L=w.mask(i=>w.isLand(i)),[l,c]=w.label(L),shore=w.dist(w.mask(i=>!L[i])),land=L.reduce((a,b)=>a+b,0),fit=[];
+    for(let i=0;i<w.n;i++)if(L[i]&&shore[i]>=2&&c[l[i]]>=Math.max(60,.25*land/w.civs)&&w.y[i]>5&&w.y[i]<w.H-6)fit.push(i);
+    if(fit.length<w.civs)throw Error('no room for the starts');
+    /* homes far apart: each as far as can be from the ones before it, best of a few beginnings */
+    let homes=null,most=-1;
+    for(let t=0;t<6;t++){const s=[pick(w,fit)],near=w.field(i=>gap(w,i,s[0]));let least=99;while(s.length<w.civs){let b=fit[0],d=-1;for(const i of fit){const q=near[i]*(.85+.15*u[i]);if(q>d){d=q;b=i}}least=Math.min(least,near[b]);s.push(b);for(const i of fit)near[i]=Math.min(near[i],gap(w,i,b))}
+      if(least>most){most=least;homes=s}}
+    /* on Horror- one of the loneliest homes is the player's, and nothing good grows near it */
+    let exile=-1;if(w.minus){const alone=homes.map((a,k)=>[Math.min(...homes.map((b,q)=>q===k?999:gap(w,a,b))),k]).sort((a,b)=>b[0]-a[0]);exile=homes.splice(alone[Math.floor(w.rand()*Math.ceil(alone.length/3))][1],1)[0];w.exile=exile;w.dry=w.mask(i=>gap(w,i,exile)<11)}
+    const home=w.field(i=>99);w.region=new Int32Array(w.n);homes.forEach((j,k)=>{for(let i=0;i<w.n;i++){const d=gap(w,i,j);if(d<home[i]){home[i]=d;w.region[i]=k}}});
+    w.each=true;w.old=w.mask(i=>home[i]<=2.3);w.hold=w.mask(i=>home[i]<=3);
+    const out=w.mask(i=>L[i]&&home[i]>5&&!(w.dry&&w.dry[i])),warm=w.field(i=>w.lat(i)+.35*cold[i]),q=quant(good,i=>out[i],.2),high=quant(ridge,i=>out[i],.3),
+     near=i=>home[i]<4.4+.8*hill[i],rise=i=>{w.base[i]=G;w.over[i]=u[i]<.2?VOLC:MTN;w.pine[i]=w.bonus[i]=0};
+    for(let i=0;i<w.n;i++){
+      if(!L[i])continue;w.snow[i]=w.pine[i]=w.bonus[i]=0;w.over[i]=-1;
+      if(near(i)||good[i]>q&&!(w.dry&&w.dry[i])){w.base[i]=v[i]<.3?P:G;if(home[i]>1.5){if(hill[i]>.22)w.over[i]=HILL;else if(hill[i]<-.2)w.over[i]=FOR;else if(u[i]<.3&&w.base[i]===G)w.bonus[i]=1}continue}
+      w.base[i]=warm[i]>.52?T:D;
+      /* cold and hot ground cannot touch: mountains stand between them */
+      if(ridge[i]>high||Math.abs(warm[i]-.52)<.035){rise(i);if(w.over[i]===MTN&&warm[i]>.45)w.snow[i]=1}
+      else if(w.base[i]===T&&hill[i]>.2){w.over[i]=FOR;w.pine[i]=1}}
+    fix(w);tidy(w);
+    /* and where that still turned the ground to grass, a mountain takes its place */
+    for(let i=0;i<w.n;i++)if(L[i]&&!near(i)&&(good[i]<=q||w.dry&&w.dry[i])&&!isBad(w,i))rise(i)}}}
+/* the player's start on Horror-: bad ground all round, and a good pocket EXILE steps or more away that no other civ is nearer to */
+function exile(w){
+  const [l,c]=w.label(w.mask(i=>w.isLand(i))),walk=(s,far=999)=>w.dist(w.mask(i=>i===s),far,i=>w.isLand(i)&&w.over[i]!==VOLC),others=w.dist(w.mask(i=>w.starts.includes(i))),theirs=w.dist(w.mask(i=>w.starts.includes(i)),999,i=>w.isLand(i)&&w.over[i]!==VOLC);
+  const spots=[];for(let i=0;i<w.n;i++)if((w.base[i]===D||w.base[i]===T)&&w.over[i]<0&&!w.river[i]&&gap(w,i,w.exile)<7&&c[l[i]]>=60&&others[i]>=9&&w.y[i]>5&&w.y[i]<w.H-6)spots.push(i);
+  for(const s of shuffle(w,spots).slice(0,30)){
+    if(around(w,s).size<16)continue;const d=walk(s,12),near=w.dist(w.mask(i=>i===s),EXILE-1);
+    const mids=[];for(let i=0;i<w.n;i++)if(d[i]>EXILE&&d[i]<=EXILE+4&&near[i]>EXILE&&theirs[i]>d[i]+2&&w.isLand(i))mids.push(i);if(!mids.length)continue;
+    const mid=pick(w,mids),round=w.dist(w.mask(i=>i===mid),2),u=w.random(),pocket=w.mask(i=>round[i]<=2&&near[i]>=EXILE&&w.isLand(i)&&theirs[i]>d[i]&&!(w.source&&w.source[i]));
+    if(pocket.reduce((a,b)=>a+b,0)<8)continue;
+    for(let i=0;i<w.n;i++){if(!w.isLand(i))continue;
+      if(pocket[i]){if(!isBad(w,i))continue;w.base[i]=G;w.over[i]=u[i]<.25?HILL:u[i]<.4?FOR:-1;w.bonus[i]=u[i]>.7?1:0;w.snow[i]=w.pine[i]=0}
+      else if(near[i]<EXILE&&!isBad(w,i)){w.base[i]=G;w.over[i]=MTN;w.snow[i]=w.pine[i]=w.bonus[i]=0}}
+    w.pocket=pocket;w.mine=s;fix(w);tidy(w);if(w.base[s]!==D&&w.base[s]!==T)continue;
+    w.mindist=Math.min(w.mindist,...w.starts.map(i=>gap(w,i,s)));w.starts.push(s);return}
+  throw Error('no room for the starts')}
+/* how much of the land more than HOME_STEPS from every start is good */
+function goodShare(w){const d=w.dist(w.mask(i=>w.starts.includes(i)),HOME_STEPS+1);let all=0,good=0;for(let i=0;i<w.n;i++)if(w.isLand(i)&&d[i]>HOME_STEPS){all++;if(!isBad(w,i))good++}return[good/all,all,d]}
+/* after rivers and promises have changed the ground, the best bad ground turns good or the poorest good ground bad until the share is right */
+function harden(w){
+  const mine=w.mine===undefined?null:w.dist(w.mask(i=>i===w.mine),EXILE-1);
+  for(let t=0;t<8;t++){
+    const[share,all,d]=goodShare(w),k=Math.round((share-(GOOD_LEAST+GOOD_MOST)/2)*all);if(Math.abs(k)<=all*.006)break;
+    const c=[];for(let i=0;i<w.n;i++)if(w.isLand(i)&&d[i]>HOME_STEPS&&isBad(w,i)===k<0&&w.good[i]<0&&!(w.hold&&w.hold[i])&&!(w.pocket&&w.pocket[i])&&!(mine&&mine[i]<EXILE)&&w.over[i]!==VOLC)c.push(i);
+    c.sort((a,b)=>k>0?w.worth[a]-w.worth[b]:w.worth[b]-w.worth[a]);
+    for(const i of c.slice(0,Math.abs(k))){if(k>0)w.over[i]=MTN;else w.over[i]=w.over[i]===MTN?HILL:w.over[i]===FOR?FOR:w.river[i]&&w.base[i]===D?FP:-1;if(w.over[i]!==FP)w.base[i]=G;w.snow[i]=w.pine[i]=w.bonus[i]=0}
+    fix(w);tidy(w)}}
 function gap(w,i,j){let d=Math.abs(w.x[i]-w.x[j]);if(w.wrap)d=Math.min(d,w.W-d);return Math.hypot(d,w.y[i]-w.y[j])}
 
 /* The game's art has corners only for some terrain mixes: tundra meets only grass and coast; desert,
@@ -271,7 +375,7 @@ function rivers(w,ridge,o){
   const cand=[];for(let i=0;i<w.n;i++)if(L[i]&&w.canon[i]===i)cand.push([elev(w.x[i],w.y[i])*(.6+.6*w.rand()),i]);cand.sort((a,b)=>b[0]-a[0]);
   const imgs=(x,y)=>w.sym?w.images(w.at(x,y)).map(j=>[w.x[j],w.y[j]]):[[X(x),y]];
   for(const[,i]of cand){
-    if(made>=want)break;let x=w.x[i],y=w.y[i];if(elev(x,y)<=.3||elev(x,y)>=9)continue;
+    if(made>=want)break;if(w.dry&&w.dry[i])continue;let x=w.x[i],y=w.y[i];if(elev(x,y)<=.3||elev(x,y)>=9)continue;
     let near=false;for(let a=-3;a<4&&!near;a++)for(let b=-3;b<4;b++)if(used.has(key(x+a,y+b))){near=true;break}if(near)continue;
     const path=[[x,y]],seen=new Set([key(x,y)]);let ok=false;
     for(let s=0;s<70;s++){let best=null;
@@ -282,6 +386,49 @@ function rivers(w,ridge,o){
       for(const[t,bit]of side(w,x0,y0,sx,y1-y0))spread(w,t,bit)}
     for(const[px,py]of path){done.add(key(px,py));for(const[ix,iy]of w.sym?imgs(px,py):[[px,py]])used.add(key(ix,iy))}}
   w.nrivers=made*(w.sym?w.images(0).length:1)}
+/* Rivers the ordinary game's way round: from a mouth on the coast inland, now and then with a fork, and each far end
+ * becomes a mountain. An arm shorter than ARM sides is not kept. w.source marks those mountains, w.hold what must stay as it is. */
+const ARM=4,ARM_MOST=20,MOUTHS_APART=4,LAND_PER_RIVER=110;
+function riversFromMountains(w,ridge,temp,o){
+  const per=w.sym?w.images(0).length:1,L=w.mask(i=>w.isLand(i)),[l,c]=w.label(L),shore=w.dist(w.mask(i=>!L[i])),land=L.reduce((a,b)=>a+b,0),held=w.hold?w.hold.slice():null;
+  w.source=new Uint8Array(w.n);if(!w.hold)w.hold=new Uint8Array(w.n);w.nrivers=0;if(!o.rivers||!land)return;
+  const X=x=>w.wrap?pmod(x,w.W):x,key=(x,y)=>X(x)*1000+y,tiles=(x,y)=>[w.at(x,y-2),w.at(x+1,y-1),w.at(x,y),w.at(x-1,y-1)],STEPS=[[1,1],[-1,1],[1,-1],[-1,-1]];
+  const copies=(x,y)=>{if(!w.sym)return[[x,y]];const{k,rot}=w.sym,p=w.W/k,r=[];for(let s=0;s<k;s++){r.push([X(x+s*p),y]);if(rot)r.push([X(-1-x-s*p),w.H+1-y])}return r};
+  /* corners at a river or one side away from it */
+  const taken=new Set(),block=(x,y,set)=>{for(const[a,b]of copies(x,y)){set.add(key(a,b));for(const[p,q]of STEPS)set.add(key(a+p,b+q))}};
+  const mouths=[];for(let i=0;i<w.n;i++){
+    if(w.canon[i]!==i)continue;const x=w.x[i],y=w.y[i],t=tiles(x,y);if(t.some(j=>j<0)||t.filter(j=>!L[j]).length!==2)continue;
+    let s=6*w.rand();for(let a=-5;a<=5;a++)for(let b=-5;b<=5;b++){const j=w.at(x+a-b,y+a+b);if(j>=0&&L[j])s+=w.over[j]===JUN||w.over[j]===MARSH?2:1}
+    mouths.push([s,x,y,l[t.find(j=>L[j])]])}
+  mouths.sort((a,b)=>b[0]-a[0]);
+  const want=c.map(s=>s<37?0:Math.max(1,Math.round(s/LAND_PER_RIVER*o.rivers))),made=c.map(()=>0),at=[];
+  const inland=(x,y)=>{const t=tiles(x,y);return t.every(j=>j>=0&&L[j]&&!(w.dry&&w.dry[j]))?t:null};
+  /* grows one arm from the last corner of path; own holds the corners of the river so far */
+  const grow=(from,far,own)=>{
+    const path=[from];
+    while(path.length<=far){
+      const[x,y]=path[path.length-1],last=path[path.length-2];let best=null;
+      for(const[a,b]of STEPS){const p=X(x+a),q=y+b,t=inland(p,q);if(!t||taken.has(key(p,q))||own.has(key(p,q))||side(w,x,y,a,b).some(z=>z[0]<0||!L[z[0]]))continue;
+        /* no loops: the new corner may touch the river only where it comes from */
+        if(STEPS.some(([e,f])=>{const k=key(p+e,q+f);return k!==key(x,y)&&own.has(k)}))continue;
+        const s=t.reduce((z,j)=>z+Math.min(shore[j],6)*.06+.2*ridge[j],0)+1.1*w.rand()+(last&&X(last[0]+2*a)===p&&last[1]+2*b===q?.12:0);if(!best||s>best[0])best=[s,p,q]}
+      if(!best)break;path.push([best[1],best[2]]);own.add(key(best[1],best[2]))}
+    return path};
+  /* the tile at an arm's end that becomes its mountain: one that is high already, or the highest beyond the end */
+  const spring=path=>{
+    const[x,y]=path[path.length-1],[a,b]=path[path.length-2],beside=side(w,a,b,X(x-a)===1||x-a===1?1:-1,y-b).map(z=>z[0]),rank=j=>(w.over[j]===MTN?30:w.over[j]===VOLC?20:w.over[j]===HILL?10:0)+(beside.includes(j)?0:5)+ridge[j];
+    return tiles(x,y).filter(j=>!(held&&held[j])).sort((p,q)=>rank(q)-rank(p))[0]};
+  for(const[,x,y,k]of mouths){
+    if(made[k]*per>=want[k]||at.some(([a,b])=>Math.hypot(w.wrap?pmod(x-a+w.W/2,w.W)-w.W/2:x-a,y-b)<MOUTHS_APART)||taken.has(key(x,y)))continue;
+    const own=new Set([key(x,y)]),length=most=>ARM+Math.floor((most-ARM+1)*w.rand()),arms=[grow([x,y],length(ARM_MOST),own)];if(arms[0].length<=ARM)continue;
+    for(let s=2;s<arms[0].length-1;s++)if(w.rand()<.09){const arm=grow(arms[0][s],length(12),own);if(arm.length>ARM)arms.push(arm);else for(const[p,q]of arm.slice(1))own.delete(key(p,q))}
+    const ends=arms.map(spring);if(ends.some(j=>j===undefined))continue;
+    /* on a mirrored map a river may not run into its own copies */
+    if(w.sym){const list=arms.flat(),near=new Set(),mine=new Set(list.map(([a,b])=>key(a,b)));for(const[a,b]of list)for(const[p,q]of copies(a,b).slice(1)){near.add(key(p,q));for(const[e,f]of STEPS)near.add(key(p+e,q+f))}if([...mine].some(v=>near.has(v)))continue}
+    made[k]++;w.nrivers+=per;for(const p of copies(x,y))at.push(p);
+    for(const arm of arms){for(let s=1;s<arm.length;s++){const[a,b]=arm[s-1],[p,q]=arm[s];for(const[t,bit]of side(w,a,b,X(p-a)===1||p-a===1?1:-1,q-b))spread(w,t,bit)}for(const[a,b]of arm)block(a,b,taken)}
+    for(const j of ends)for(const z of w.images(j)){w.source[z]=w.hold[z]=1;w.base[z]=G;if(w.over[z]!==MTN){w.over[z]=MTN;w.snow[z]=temp[z]<.45?1:0}w.pine[z]=w.bonus[z]=0}}
+  fix(w);tidy(w)}
 const TURN={2:32,32:2,8:128,128:8},ACROSS={2:[kNE,32],8:[kSE,128],32:[kSW,2],128:[kNW,8]};
 function spread(w,t,bit){
   if(!w.sym){w.river[t]|=bit;return}
@@ -312,13 +459,13 @@ function starts(w,o){
     for(const i of c){const im=w.images(i);let d=99;for(let a=1;a<im.length;a++)d=Math.min(d,gap(w,i,im[a]));const s=Math.min(d,16)*3+val[i];if(d>=6&&(!best||s>best[0]))best=[s,i,d]}
     if(!best)throw Error('no room for the starts');const im=[...new Set(w.images(best[1]))];w.mindist=best[2];w.starts=shuffle(w,im).slice(0,o.civs);w.spare=all-o.civs;return}
   if(c.length<o.civs)throw Error('no room for the starts');
-  const vs=c.map(i=>val[i]).sort((a,b)=>a-b),cut=vs[Math.floor(vs.length*(w.own&&o.again>2?0:w.homes?.1:.4))],lo=vs[0],hi=vs[vs.length-1];
+  const vs=c.map(i=>val[i]).sort((a,b)=>a-b),cut=vs[Math.floor(vs.length*(w.each||w.own&&o.again>2?0:w.homes?.1:.4))],lo=vs[0],hi=vs[vs.length-1];
   let k=c.filter(i=>val[i]>=cut);if(k.length<o.civs*3)k=c;
-  if(k.length>1600)k=shuffle(w,k).slice(0,1600);
+  if(k.length>1600&&!w.each)k=shuffle(w,k).slice(0,1600);
   const V=k.map(i=>(val[i]-lo)/(hi-lo+1e-9)),N=k.length,dist=(a,b)=>gap(w,k[a],k[b]),ideal=1.25*Math.sqrt((o.script==='terra'?.68:1)*land*2/o.civs);let best=null;
   /* where a world is divided, each part gets its share of the civs */
   const part=k.map(i=>w.region?w.region[i]:0),parts=w.region?shuffle(w,[...new Set(part)]):[0],share=z=>Math.floor((o.civs+parts.length-1-parts.indexOf(z))/parts.length);
-  if(w.own&&parts.length<o.civs)throw Error('no room for the starts');
+  if((w.own||w.each)&&parts.length<o.civs)throw Error('no room for the starts');
   for(let trial=0;trial<8;trial++){
     const ch=[Math.floor(w.rand()*N)],full=z=>ch.reduce((a,c)=>a+(part[c]===z),0)>=share(z),dm=new Float32Array(N);for(let i=0;i<N;i++)dm[i]=dist(i,ch[0]);
     while(ch.length<o.civs){const shut=new Set(w.region?parts.filter(full):[]);let b=0,s=-1;for(let i=0;i<N;i++){if(shut.has(part[i]))continue;const q=dm[i]*(.75+.25*V[i]);if(q>s){s=q;b=i}}ch.push(b);for(let i=0;i<N;i++)dm[i]=Math.min(dm[i],dist(i,b))}
@@ -351,7 +498,7 @@ function balance(w,o,rules){
       for(const want=wanted(o);want.length;){
         want.sort((p,q)=>can(p).length-can(q).length||p.d-q.d);const n=want.shift();let c=can(n);
         if(!c.length){
-          const all=free(n),flat=all.filter(([i])=>w.over[i]!==MTN&&w.over[i]!==HILL&&w.base[i]!==T),any=flat.length?flat:all;
+          const all=free(n).filter(([i])=>!(w.hold&&w.hold[i])),flat=all.filter(([i])=>w.over[i]!==MTN&&w.over[i]!==HILL&&w.base[i]!==T),any=flat.length?flat:all;
           const cover=COVER.find(v=>kinds(n).some(g=>rules.allowed(v,g)));
           if(!any.length||cover===undefined)throw Error('no room for the strategic balance');
           const t=pick(w,any);for(const z of w.images(t[0])){w.over[z]=cover;w.base[z]=G;w.bonus[z]=0;w.pine[z]=0;w.snow[z]=0}changed=true;c=[t]}
@@ -434,7 +581,7 @@ function wonders(w,o,rules){
   for(let k=0,miss=0;k<n&&miss<4;k++){
     const free=spots.filter(i=>w.isLand(i)&&w.wonders.every(z=>gap(w,z.at,i)>=12)),there=free.filter(i=>lost(i)===(k%2===0)),order=[...kinds.filter(q=>!used.has(q)),...shuffle(w,kinds.filter(q=>used.has(q)))];let best=null;
     for(const from of[there,free]){for(const kind of order){
-        for(const s of shuffle(w,from).slice(0,70)){const all=works(w,s).filter(i=>far[i]>=CLEAR),p=PLAN[kind](all.filter(i=>w.isLand(i)&&w.over[i]!==VOLC),all.filter(i=>!w.isLand(i)));if(p&&(!best||p.score>best.score))best={...p,kind,at:s}}
+        for(const s of shuffle(w,from).slice(0,70)){const all=works(w,s).filter(i=>far[i]>=CLEAR),p=PLAN[kind](all.filter(i=>w.isLand(i)&&w.over[i]!==VOLC&&!(w.hold&&w.hold[i])),all.filter(i=>!w.isLand(i)));if(p&&(!best||p.score>best.score))best={...p,kind,at:s}}
         if(best)break}if(best)break}
     if(!best){miss++;continue}
     for(const[i,v]of best.turn){if(v===COAST){w.base[i]=COAST;w.over[i]=-1}else{if(!(v===FOR&&w.base[i]===T))w.base[i]=G;w.over[i]=v}w.bonus[i]=w.snow[i]=0;w.pine[i]=v===FOR&&w.base[i]===T?1:0}
@@ -459,7 +606,9 @@ function resources(w,o,rules){
     for(const i of shuffle(w,c)){if(n<=0)break;if(w.nb.some(b=>b[i]>=0&&w.good[b[i]]===g))continue;for(const z of w.images(i))w.good[z]=g;n--}});
   /* food near every start */
   const food=[17,18,19,20,23];for(const s of w.starts){if(w.canon[s]!==s&&w.sym&&!w.starts.includes(w.canon[s]))continue;const m=works(w,s).filter(i=>w.isLand(i));if(m.some(i=>food.includes(w.good[i])))continue;
-    const c=m.filter(i=>w.good[i]<0&&!keep.has(i)&&rules.allowed(w.kind(i),19));if(c.length){const i=pick(w,c);for(const z of w.images(i))w.good[z]=19}}}
+    const c=m.filter(i=>w.good[i]<0&&!keep.has(i)&&rules.allowed(w.kind(i),19));if(c.length){const i=pick(w,c);for(const z of w.images(i))w.good[z]=19}
+    /* game in the tundra or an oasis in the desert for the player on Horror- */
+    else if(s===w.mine&&!m.some(i=>w.good[i]===24)){const g=i=>[24,17].find(g=>rules.allowed(w.kind(i),g)),q=m.filter(i=>w.good[i]<0&&g(i));if(!q.length)throw Error('no room for the starts');const i=pick(w,q);w.good[i]=g(i)}}}
 function huts(w){
   const L=w.mask(i=>w.isLand(i)),land=L.reduce((a,b)=>a+b,0),st=w.dist(w.mask(i=>w.starts.includes(i)||w.sym&&w.starts.some(s=>w.images(s).includes(i)))),c=[];
   for(let i=0;i<w.n;i++)if(w.canon[i]===i&&L[i]&&w.over[i]!==VOLC&&w.over[i]!==MTN&&w.good[i]<0&&st[i]>3)c.push(i);
@@ -470,9 +619,9 @@ function attempt(o,seed,rules){
   const S=SCRIPTS[o.script];if(S.most)o={...o,land:Math.min(o.land,S.most)};if(S.rolls)o={...o,temp:0,wet:0,hills:1,mountains:1,rivers:1};let W=o.width,sym=null,wrap=o.wrap;
   if(S.sym){wrap=true;const n=o.civs,rot=n>=4,k=rot?Math.ceil(n/2):Math.max(n,2);W=Math.max(1,Math.round(W/(2*k)))*2*k;sym={k,rot}}
   const w=new World(W,o.height,seed,wrap,sym),h=(w.pole=poles(w),S.make(w,{...o,land:o.land/100})),n=w.n,K=S.climate?S.climate(w):{},add=(k,i)=>K[k]?K[k][i]:0;
-  for(let i=0;i<n;i++)if(w.pole[i]||!wrap&&(w.x[i]<2||w.x[i]>=W-2))h[i]=-1;
+  for(let i=0;i<n;i++)if(w.pole[i]&&!w.exact||!wrap&&(w.x[i]<2||w.x[i]>=W-2))h[i]=-1;
   const L=w.mask(i=>h[i]>0);
-  for(const[v,to]of[[1,0],[0,1]]){const[l,c]=w.label(w.mask(i=>L[i]===v));for(let i=0;i<n;i++)if(l[i]>=0&&c[l[i]]<3)L[i]=to}
+  if(!w.exact)for(const[v,to]of[[1,0],[0,1]]){const[l,c]=w.label(w.mask(i=>L[i]===v));for(let i=0;i<n;i++)if(l[i]>=0&&c[l[i]]<3)L[i]=to}
   const lat=K.lat||w.field(i=>w.lat(i)),dc=w.dist(w.mask(i=>!L[i])),tn=w.noise(4,4),temp=w.field(i=>1-lat[i]**1.25*1.05+.16*tn[i]+.17*o.temp+add('temp',i));
   const r1=w.noise(3.4,5,.55,true),r2=w.noise(7,3),r3=w.noise(12,3),ridge=w.field(i=>r1[i]+.35*r2[i]+.02*Math.min(dc[i],5)+add('high',i));
   const qm=quant(ridge,i=>L[i],.075*(o.mountains??o.hills)*(K.peaks||1)),mt=w.mask(i=>L[i]&&ridge[i]>qm),rough=w.field(i=>ridge[i]+.55*r3[i]),qh=quant(rough,i=>L[i]&&!mt[i],.17*o.hills*(K.hills||1)),hl=w.mask(i=>L[i]&&!mt[i]&&rough[i]>qh);
@@ -495,12 +644,13 @@ function attempt(o,seed,rules){
   if(K.paint){K.paint();fix(w);tidy(w)}
   /* where every civ has an island of its own, one that is all hills or desert leaves its civ nowhere to start */
   if(w.own&&o.again>2){for(const i of w.homes){w.base[i]=G;w.over[i]=-1;w.snow[i]=w.pine[i]=0}fix(w);tidy(w)}
-  rivers(w,ridge,K.rivers?{...o,rivers:o.rivers*K.rivers}:o);
+  {const r=K.rivers?{...o,rivers:o.rivers*K.rivers}:o;if(o.sources)riversFromMountains(w,ridge,temp,r);else rivers(w,ridge,r)}
   for(let i=0;i<n;i++)if(w.river[i]&&w.base[i]===D&&w.over[i]<0)w.over[i]=FP;
-  starts(w,o);w.pools=w.sym||o.split===false?null:pools(w,rules);
+  if(w.minus){starts(w,{...o,civs:o.civs-1});exile(w)}else starts(w,o);w.pools=w.sym||o.split===false?null:pools(w,rules);
   if(o.wonders&&!w.sym)wonders(w,o,rules);
   if(o.balance||o.legendary)balance(w,o,rules);
   if(w.wonders)enrich(w,rules);
+  if(w.worth)harden(w);
   resources(w,o,rules);if(o.huts)huts(w);
   const bad=audit(w,o,rules);if(bad)throw Error(bad);
   /* last of all, so that a seed gives the same map with and without them */
@@ -517,9 +667,12 @@ function audit(w,o,rules){
     if(w.good[i]>=0&&!rules.allowed(w.kind(i),w.good[i]))return'resource on the wrong ground';
     for(const b of[2,8,32,128])if(w.river[i]&b){const q=w.nb[ACROSS[b][0]][i];if(q<0||!(w.river[q]&ACROSS[b][1]))return'broken river'}}
   if((o.balance||o.legendary)&&!promise(w,rules,o).every(p=>p.ok))return'strategic balance not met';
+  if(w.source)for(let i=0;i<w.n;i++)if(w.source[i]&&w.over[i]!==MTN)return'river without its mountain';
+  if(w.joined){const d=w.dist(w.mask(i=>i===w.starts[0]),99999,i=>w.isLand(i)&&w.over[i]!==VOLC);if(w.starts.some(s=>d[s]===9999))return'a start with no way out'}
+  if(w.worth){const[s]=goodShare(w);if(s<GOOD_LEAST||s>GOOD_MOST)return'wrong share of good ground'}
   if(w.pools&&nearby(w,o).some(k=>!w.pools.common.some(g=>k.has(g))))return'a start without a luxury';
   return null}
 function generate(o,rules){
-  let last;for(let t=0;t<12;t++)try{const w=attempt({...o,again:t},(o.seed+t*7919)|0,rules);w.tries=t+1;return w}catch(e){last=e;if(!/room|settle|start|balance|ground|river/.test(e.message))throw e}
+  let last;for(let t=0;t<12;t++)try{const w=attempt({...o,seed:o.seed|0,again:t},(o.seed+t*7919)|0,rules);w.tries=t+1;return w}catch(e){last=e;if(!/room|settle|start|balance|ground|river/.test(e.message))throw e}
   throw Error(/room|start|balance/.test(last.message)?`There is not enough good land for ${o.civs} civs on this map. Use a bigger map, ${SCRIPTS[o.script].rolls?'another seed':'more land'} or fewer civs.`:last.message)}
-if(typeof module!=='undefined')module.exports={generate,strategics,kindsOf,reachOf,manyWonders,CLEAR,FOR,JUN,FP,SCRIPTS,MIDDLES,gap,promise,nearby,works,World,STRATEGIC,D,P,G,T,COAST,SEA,OCEAN,HILL,MTN,VOLC,MARSH};
+if(typeof module!=='undefined')module.exports={WATERS,isBad,goodShare,generate,strategics,kindsOf,reachOf,manyWonders,CLEAR,FOR,JUN,FP,SCRIPTS,MIDDLES,gap,promise,nearby,works,World,STRATEGIC,D,P,G,T,COAST,SEA,OCEAN,HILL,MTN,VOLC,MARSH};

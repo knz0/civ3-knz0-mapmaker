@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")"; mkdir -p out
 python3 - <<'PY'
 import base64
-core='\n'.join(open(f).read().replace("'use strict';",'') for f in('gen.js','facts.js','save.js'))
+core='\n'.join(open(f).read().replace("'use strict';",'') for f in('land.js','gen.js','facts.js','save.js'))
 assert '</script' not in core
 h=open('ui.html').read().replace('/*ICON*/','data:image/x-icon;base64,'+base64.b64encode(open('icon.ico','rb').read()).decode()).replace('/*CORE*/',"'use strict';"+core).encode()
 open('out/app.html','wb').write(h)

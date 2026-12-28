@@ -34,9 +34,10 @@ function players(o,random=Math.random){
 const shuffled=(a,random=Math.random)=>{a=[...a];for(let i=a.length;i>1;){const j=Math.floor(random()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
 /* culturally linked starts: civs of one culture group near each other; found by swapping places while that helps */
 function seats(w,o,random=Math.random){
-  const at=shuffled(w.starts,random);if(!(o.bits>>6&1))return at;
+  /* on Horror- one start is meant for the player */
+  const kept=w.mine===undefined?0:1,at=[...(kept?[w.mine]:[]),...shuffled(w.starts.filter(i=>i!==w.mine),random)];if(!(o.bits>>6&1))return at;
   const c=o.races.map(id=>FACTS.races.find(r=>r.id===id).culture),pull=a=>c.reduce((s,v,b)=>b!==a&&v===c[a]?s+gap(w,at[a],at[b]):s,0);
-  for(let better=true,t=0;better&&t<60;t++){better=false;for(let a=0;a<at.length;a++)for(let b=0;b<a;b++){if(c[a]===c[b])continue;const was=pull(a)+pull(b);[at[a],at[b]]=[at[b],at[a]];if(pull(a)+pull(b)<was-1e-6)better=true;else[at[a],at[b]]=[at[b],at[a]]}}
+  for(let better=true,t=0;better&&t<60;t++){better=false;for(let a=kept;a<at.length;a++)for(let b=kept;b<a;b++){if(c[a]===c[b])continue;const was=pull(a)+pull(b);[at[a],at[b]]=[at[b],at[a]];if(pull(a)+pull(b)<was-1e-6)better=true;else[at[a],at[b]]=[at[b],at[a]]}}
   return at}
 /* what a civ begins with beyond its scout: [unit, how many]; the normal start unless it is the player's cheat start, or the AI gets it too */
 const NORMAL={settlers:1,workers:1,explorers:0,armor:0,gold:10};
@@ -93,7 +94,7 @@ F.forEach((f,c)=>{army[c]=[...begins(o,c).units.slice(0,2),[f.king,kings],[2,f.s
   u.i(0,o.aggression);const cn=u.p+8;u.tag('CNSL').i(228,1,-1,-1,-1).at(cn+144).i(5).at(cn+160).i(sx-2,sx+2,sy-4,sy+2,0,sx-8,sx+10,sy-12,sy+14,0,-1,-1,-1,-1,0,64*Math.max(0,sx-7),32*Math.max(0,sy-11));
   /* the world */
   const good=facts.goods.map((_,g)=>w.good.reduce((a,v)=>a+(v===g),0)),b=o.barbarians,size=sizeFor(o.ocn,w.W,w.H,L.reduce((a,b)=>a+b,0),n);
-  u.tag('WRLD').i(2).h(nc).tag('WRLD').i(164,lc.length,w.H,Math.max(2,Math.floor(w.mindist)-2),n,Math.round(100*(1-L.reduce((a,b)=>a+b,0)/w.n)),0,w.W,-1,...st).r(-1,31-n).i(w.seed,(w.wrap?1:0)|4);
+  u.tag('WRLD').i(2).h(nc).tag('WRLD').i(164,lc.length,w.H,Math.max(2,Math.floor(w.mindist)-2),n,Math.round(100*(1-L.reduce((a,b)=>a+b,0)/w.n)),0,w.W,-1,...st).r(-1,31-n).i(w.landSeed??w.seed,(w.wrap?1:0)|4);
   u.tag('WRLD').i(52,3,1,b,b,1,1,0,0,3,1,3,1,size);
   const river=crossings(w),[TF,TX]=textures(w),top=new Map();units.forEach(([,,,s],k)=>top.set(s,k));
   const OLD={11:9,12:10,13:11,9:8,10:6},old=k=>k in OLD?OLD[k]:k;
