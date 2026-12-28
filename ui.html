@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Civ 3 Map Maker</title><meta name="viewport" content="width=device-width">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Civ 3 Map Maker</title><link rel="icon" href="/*ICON*/"><meta name="viewport" content="width=device-width">
 <style>
 :root{--bg:#10202b;--panel:#172c39;--line:#2b4656;--text:#e9e4d4;--dim:#9fb2b8;--gold:#dcb35c;--field:#0f1f29;color-scheme:dark}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -25,7 +25,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}input[type=checkbox]{accen
 #stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:16px;position:relative}
 #map{max-width:100%;max-height:100%;border-radius:3px}#stage.busy #map{opacity:.45}#unseen{color:var(--dim);font:italic 17px Georgia,serif}
 #bar{border-top:1px solid var(--line);padding:12px 18px;display:flex;gap:12px 16px;align-items:center;flex-wrap:wrap}
-#info{flex:1 0 100%;color:var(--dim);min-width:0}#info b{color:var(--text);font-weight:600}
+#info{flex:1 0 100%;color:var(--dim);min-width:0}#took{flex:1 0 100%;color:var(--dim);font-size:12px;min-height:1.45em;font-variant-numeric:tabular-nums}#info b{color:var(--text);font-weight:600}
 button.act{border:1px solid var(--line);background:var(--field);color:var(--text);border-radius:5px;padding:9px 16px;font:inherit;cursor:pointer}
 .note{margin:4px 0 0;color:var(--dim)}
 #where{margin:0 0 8px;color:var(--dim);overflow-wrap:anywhere}
@@ -47,6 +47,7 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid #fff;
 <div class="row two"><label for="aggression">AI aggression</label><select id="aggression"><option value="0">Least<option value="1">Less<option value="2">Normal<option value="3">More<option value="4">Most</select></div>
 <div class="row two"><label for="barbarians">Barbarians</label><select id="barbarians"><option value="-1">None<option value="0">Sedentary<option value="1">Roaming<option value="2">Restless<option value="3">Raging</select></div>
 <div class="row"><label for="civs">Civs in the game</label><input type="range" id="civs" min="2" max="31"><output for="civs"></output></div>
+<p class="note" id="advice"></p>
 <h2>Rivals</h2><div id="rivals"></div>
 <h2>Map</h2>
 <div class="row two"><label for="size">Size</label><select id="size"></select></div>
@@ -59,6 +60,9 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid #fff;
 <div class="row"><label for="rivers">Rivers</label><input type="range" id="rivers" min="0" max="2.5" step=".25"><output for="rivers"></output></div>
 <div class="row two"><label for="resources">Resources</label><select id="resources"><option value="0">Sparse<option value="1">Normal<option value="2">Rich</select></div>
 <div class="checks" style="margin-top:10px"><label><input type="checkbox" id="wrap">Wraps east to west</label><label><input type="checkbox" id="huts">Goody huts</label></div>
+<h2>Custom settings</h2>
+<label class="one"><input type="checkbox" id="volcanoes">Volcanoes</label><p class="note">When off, every volcano is an ordinary mountain.</p>
+<label class="one" style="margin-top:7px"><input type="checkbox" id="islands">Rare luxuries on islands</label><p class="note">About one small island in four holds a luxury that few civs start near. The other small islands hold none.</p>
 <h2>Victory and rules</h2><div class="checks" id="rules"></div>
 <label class="one" style="margin-top:7px"><input type="checkbox" id="linked">Culturally linked starts</label><p class="note">Civs of the same culture group start near each other. Recommended: keep this off.</p>
 <h2>Save folder</h2><p id="where"></p><button class="act" id="change">Change…</button>
@@ -70,6 +74,7 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid #fff;
 <div class="row two"><label for="gold">Gold</label><input type="number" id="gold" min="0" max="100000" step="10"></div>
 <label class="one"><input type="checkbox" id="ai">AI civs get the same</label>
 <button class="act" id="normal" style="margin-top:10px">Back to a normal start</button>
+<h2>About</h2><p class="note">Made by knz0. Contact: @neurokirurgi on Discord.</p><p class="note">Vibe coded af using Claude Opus 5.6, for all the AI screechers out there.</p>
 </div>
 <div id="main"><div id="stage"><canvas id="map" width="800" height="400" role="img" aria-label="Map preview"></canvas><p id="unseen" hidden>The map is hidden. You will see it when you play.</p></div>
 <div id="msg" role="status" hidden></div>
@@ -77,7 +82,7 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid #fff;
 <label class="one"><input type="checkbox" id="hide">Hide map</label>
 <label class="one"><input type="checkbox" id="spoil">Starts and resources</label>
 <div class="pair"><label for="seed">Seed</label><input type="number" id="seed" min="0" max="999999999" style="width:118px"></div>
-<button class="act" id="again" style="margin-left:auto">New map</button><button class="act" id="make">Make save</button></div></div>
+<button class="act" id="again" style="margin-left:auto">New map</button><button class="act" id="make">Make save</button><div id="took"></div></div></div>
 <div id="setup" hidden><form id="box" role="dialog" aria-labelledby="ask" onsubmit="return false"><h2 id="ask">Where are your Civ 3 saves?</h2>
 <p>Choose the Saves folder inside Civilization III's Conquests folder. New saves go there, and you won't be asked again.</p>
 <div class="pair"><input type="text" id="path" aria-label="Save folder" spellcheck="false" placeholder="…\Conquests\Saves"><button type="button" class="act" id="browse">Browse…</button></div>
@@ -88,16 +93,16 @@ button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid #fff;
 const $=id=>document.getElementById(id),API=location.pathname.replace(/\/$/,'');
 /* bits of the game's own Rules setting */
 const RULES=[[0,'Domination',1],[1,'Space race',1],[2,'Diplomatic',1],[3,'Conquest',1],[4,'Cultural',1],[16,'Wonder victory',0],[15,'Cultural conversions',1],[18,'Scientific leaders',1],[8,'Preserve random seed',1],[7,'Respawn AI players',0],[9,'Accelerated production',0],[10,'City elimination',0],[11,'Regicide',0],[12,'Mass regicide',0]];
-const NUM=['civ','difficulty','aggression','barbarians','civs','land','temp','wet','hills','mountains','rivers','resources','width','height','seed'],BOX=['balance','legendary','wrap','huts'],CHEAT=['settlers','workers','explorers','armor','gold'];
-let S={script:'terra',civ:0,difficulty:2,aggression:2,barbarians:1,civs:8,land:34,temp:0,wet:0,hills:1,mountains:1,rivers:1,resources:1,width:100,height:100,seed:Math.floor(Math.random()*1e9),balance:true,wrap:true,huts:true,hide:false,size:2,middle:'random',legendary:false,cheat:{...NORMAL,ai:false},rivals:[],bits:RULES.reduce((a,r)=>a|(r[2]<<r[0]),0)};
+const NUM=['civ','difficulty','aggression','barbarians','civs','land','temp','wet','hills','mountains','rivers','resources','width','height','seed'],BOX=['balance','legendary','wrap','huts','volcanoes','islands'],CHEAT=['settlers','workers','explorers','armor','gold'];
+let S={script:'terra',civ:0,difficulty:2,aggression:2,barbarians:1,civs:8,land:34,temp:0,wet:0,hills:1,mountains:1,rivers:1,resources:1,width:100,height:100,seed:Math.floor(Math.random()*1e9),balance:true,wrap:true,huts:true,volcanoes:true,islands:false,hide:false,size:2,middle:'random',legendary:false,cheat:{...NORMAL,ai:false},rivals:[],bits:RULES.reduce((a,r)=>a|(r[2]<<r[0]),0)};
 const info=FACTS;let view=null,busy=false,req=0,timer;
 const worker=new Worker(URL.createObjectURL(new Blob([$('core').textContent+`
 onmessage=({data:m})=>{try{
  if(m.thumb){const s=SCRIPTS[m.thumb],w=generate({script:m.thumb,width:60,height:60,civs:4,land:s.land,temp:0,wet:0,hills:1,mountains:1,rivers:1,resources:1,huts:false,balance:false,wrap:true,seed:41},STANDARD);postMessage({thumb:m.thumb,map:pack(w)})}
- else{const o=m.make,w=generate(o,STANDARD);if(!m.save){postMessage({id:m.id,map:pack(w)});return}
+ else{const o=m.make,t=performance.now(),w=generate(o,STANDARD);if(!m.save){postMessage({id:m.id,ms:performance.now()-t,map:pack(w)});return}
   o.races=players(o);w.starts=seats(w,o);const b=writeSave(w,o);postMessage({saved:b,civ:o.races[0]},[b.buffer])}
 }catch(e){postMessage({id:m.id,error:e.message,thumb:m.thumb,saved:m.save&&null})}};
-function pack(w){const L=w.mask(i=>w.isLand(i));return{W:w.W,H:w.H,base:w.base,over:w.over,river:w.river,good:w.good,hut:w.hut,starts:w.starts,notes:w.notes,land:Math.round(100*L.reduce((a,b)=>a+b,0)/w.n),apart:Math.floor(w.mindist/2)}}
+function pack(w){const L=w.mask(i=>w.isLand(i));return{W:w.W,H:w.H,base:w.base,over:w.over,river:w.river,good:w.good,hut:w.hut,starts:w.starts,notes:w.notes,rare:w.pools?w.pools.rare:[],tiles:L.reduce((a,b)=>a+b,0),land:Math.round(100*L.reduce((a,b)=>a+b,0)/w.n),apart:Math.floor(w.mindist/2)}}
 `],{type:'text/javascript'})));
 let written;
 worker.onmessage=({data:m})=>{
@@ -105,8 +110,10 @@ worker.onmessage=({data:m})=>{
   if(m.saved!==undefined){written(m);return}
   if(m.id===undefined&&m.error){say(m.error,'bad');return}
   if(m.id!==req)return;$('stage').classList.remove('busy');
-  if(m.error){view=null;$('make').disabled=true;$('info').textContent='';say(m.error,'bad');return}
-  view=m;$('make').disabled=busy;if(!busy)say('');show()};
+  if(m.error){view=null;$('make').disabled=true;$('info').textContent=$('took').textContent='';say(m.error,'bad');return}
+  view=m;$('make').disabled=busy;if(!busy)say('');took(m.ms);show()};
+/* how long the map took to make, and the save from the press of the button to the file on the disk */
+function took(map,save){const s=v=>(v/1000).toFixed(2)+' s';$('took').textContent=`Map ${s(map)}`+(save===undefined?'':` · Save ${s(save)}`)}
 const COL={0:'#e2cc82',1:'#c4b25c',2:'#689e46',3:'#dfe5e4',4:'#a9bd58',5:'#8c7a4a',6:'#6e6460',7:'#2c6434',8:'#1a7040',9:'#5c8064',10:'#96442c',11:'#58a0c8',12:'#3470aa',13:'#1a3e78'};
 function draw(c,m,s,spoil){
   c.width=(m.W+1)*s;c.height=(m.H+1)*s/2;const g=c.getContext('2d');g.fillStyle=COL[13];g.fillRect(0,0,c.width,c.height);const C=m.W/2,at=i=>{const y=Math.floor(i/C);return[(2*(i%C)+(y&1)+1)*s,(y+1)*s/2]};
@@ -114,26 +121,32 @@ function draw(c,m,s,spoil){
   g.strokeStyle='#4aa0ee';g.lineWidth=Math.max(1,s/5);g.lineCap='round';g.beginPath();for(let i=0;i<m.base.length;i++)if(m.river[i]){const[x,y]=at(i),q=[[x,y-s/2],[x+s,y],[x,y+s/2],[x-s,y]];[[2,0,1],[8,1,2]].forEach(([b,p,r])=>{if(m.river[i]&b){g.moveTo(...q[p]);g.lineTo(...q[r])}})}g.stroke();
   if(!spoil)return;
   const R={0:['#7a4a21','H'],1:['#474b52','I'],2:['#efe9d2','S'],3:['#111','C']};g.textAlign='center';g.textBaseline='middle';g.font=`700 ${s*.72}px "Segoe UI",sans-serif`;
-  for(let i=0;i<m.good.length;i++){const v=m.good[i];if(v<0)continue;const t=info.goods[v].type;if(t===0||t===2&&v>3)continue;const[x,y]=at(i),[bg,l]=t===1?['#a63d8f','L']:R[v];g.beginPath();g.arc(x,y,s*.5,0,7);g.fillStyle=bg;g.fill();g.fillStyle=v===2?'#222':'#fff';g.fillText(l,x,y+.5)}
+  for(let i=0;i<m.good.length;i++){const v=m.good[i];if(v<0)continue;const t=info.goods[v].type;if(t===0||t===2&&v>3)continue;const[x,y]=at(i),[bg,l]=t===1?m.rare.includes(v)?['#d0521f','R']:['#a63d8f','L']:R[v];g.beginPath();g.arc(x,y,s*.5,0,7);g.fillStyle=bg;g.fill();g.fillStyle=v===2?'#222':'#fff';g.fillText(l,x,y+.5)}
   g.lineWidth=Math.max(2,s/4);for(const i of m.starts){const[x,y]=at(i);g.beginPath();g.arc(x,y,s*.62,0,7);g.fillStyle='#e23b2e';g.fill();g.strokeStyle='#fff';g.stroke()}}
 /* a hidden map gives nothing away: not its picture, nor how it turned out */
-function show(){$('map').hidden=S.hide;$('unseen').hidden=!S.hide;$('spoil').disabled=busy||S.hide;if(!view)return;const m=view.map,s=Math.max(4,Math.min(16,Math.round(1500/m.W)));if(S.hide)$('map').width=$('map').height=1;else draw($('map'),m,s,$('spoil').checked);
+function show(){$('map').hidden=S.hide;$('unseen').hidden=!S.hide;$('spoil').disabled=busy||S.hide;$('advice').textContent=advise();if(!view)return;const m=view.map,s=Math.max(4,Math.min(16,Math.round(1500/m.W)));if(S.hide)$('map').width=$('map').height=1;else draw($('map'),m,s,$('spoil').checked);
   $('info').innerHTML='';const b=document.createElement('b');b.textContent=`${SCRIPTS[S.script].name}, ${m.W}×${m.H}`;
-  $('info').append(b,S.hide?` · ${m.starts.length} civs`:` · ${m.land}% land · ${m.starts.length} civs, nearest starts about ${m.apart} tiles apart`+(m.notes.length?' · '+m.notes.join(' '):'')+($('spoil').checked?' · H horses, I iron, S saltpeter, C coal, L luxury':''))}
+  $('info').append(b,S.hide?` · ${m.starts.length} civs`:` · ${m.land}% land · ${m.starts.length} civs, nearest starts about ${m.apart} tiles apart`+(m.notes.length?' · '+m.notes.join(' '):'')+($('spoil').checked?' · H horses, I iron, S saltpeter, C coal, L luxury'+(m.rare.length?', R rare luxury':''):''))}
+/* for a hidden map, the land that was asked for; a hidden Shuffle keeps even that to itself */
+function advise(){if(!view)return'';const m=view.map;if(S.hide&&SCRIPTS[S.script].rolls)return'Show the map to see how many AI civs suit it.';
+  const[a,b]=advice(m.W,m.H,S.hide?m.W*m.H/2*S.land/100:m.tiles);return`Recommended for this map: ${a} to ${b} AI civs, so ${a+1} to ${b+1} in the game with you.`}
 function say(t,k=''){$('msg').hidden=!t;$('msg').textContent=t;$('msg').className=k}
 function redraw(wait=120){clearTimeout(timer);$('make').disabled=true;req++;const id=req;$('stage').classList.add('busy');timer=setTimeout(()=>worker.postMessage({id,make:{...S}}),wait);clearTimeout(redraw.t);redraw.t=setTimeout(store,600)}
 const store=()=>fetch(API+'/settings',{method:'POST',body:JSON.stringify(S)}).catch(()=>{});
 const words={temp:v=>v<0?'Cooler':v>0?'Warmer':'Normal',wet:v=>v<0?'Drier':v>0?'Wetter':'Normal',hills:v=>v?'×'+v:'None',mountains:v=>v?'×'+v:'None',rivers:v=>v?'×'+v:'None',land:v=>v+'%',civs:v=>v};
 function sync(){for(const k of NUM)$(k).value=S[k];for(const k of BOX)$(k).checked=S[k];for(const k of CHEAT)$(k).value=S.cheat[k];$('ai').checked=S.cheat.ai;$('linked').checked=!!(S.bits>>6&1);$('middle').value=S.middle;$('middlebox').hidden=S.script!=='donut';$('normal').disabled=!cheats();
-  document.querySelectorAll('.row output').forEach(o=>{const k=o.htmlFor.value;o.textContent=k in S.cheat?S.cheat[k]:words[k](S[k])});$('size').value=S.size;$('hide').checked=S.hide;$('custom').hidden=S.size!=='custom'&&S.size!==5;
-  document.querySelectorAll('.scripts button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===S.script));$('blurb').textContent=SCRIPTS[S.script].blurb;$('wrap').disabled=!!SCRIPTS[S.script].sym;
+  document.querySelectorAll('.row output').forEach(o=>{const k=o.htmlFor.value;o.textContent=SCRIPTS[S.script].rolls&&ROLLED.includes(k)?'Random':k in S.cheat?S.cheat[k]:words[k](S[k])});$('size').value=S.size;$('hide').checked=S.hide;$('custom').hidden=S.size!=='custom'&&S.size!==5;
+  document.querySelectorAll('.scripts button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===S.script));$('blurb').textContent=SCRIPTS[S.script].blurb;lock();
   const r=$('rivals');while(r.children.length>S.civs-1)r.lastChild.remove();while(r.children.length<S.civs-1){const n=r.children.length,e=$('civ').cloneNode(true);e.id='rival'+n;e.setAttribute('aria-label','Rival '+(n+1));e.value=S.rivals[n]||0;e.onchange=()=>{S.rivals[n]=+e.value;dupes();redraw()};r.append(e)}
   dupes();document.querySelectorAll('#rules input').forEach(c=>c.checked=!!(S.bits>>c.value&1))}
+/* what the script decides by itself cannot be set */
+const ROLLED=['land','temp','wet','hills','mountains','rivers'];
+function lock(){const c=SCRIPTS[S.script];$('wrap').disabled=!!c.sym;for(const k of ROLLED)$(k).disabled=!!c.rolls}
 const cheats=()=>CHEAT.some(k=>S.cheat[k]!==NORMAL[k]);
 /* a civ can only be in the game once */
 function dupes(){const all=[$('civ'),...$('rivals').children],taken=all.map(e=>+e.value);all.forEach(e=>{for(const o of e.options)o.disabled=+o.value>0&&+o.value!==+e.value&&taken.includes(+o.value)})}
 function setup(){
-  for(const k in SCRIPTS){const b=document.createElement('button');b.dataset.s=k;b.append(document.createElement('canvas'),SCRIPTS[k].name);b.onclick=()=>{S.script=k;S.land=SCRIPTS[k].land;sync();redraw(0)};document.querySelectorAll('.scripts')[SCRIPTS[k].climate&&k!=='donut'&&k!=='north_south'?1:0].append(b);worker.postMessage({thumb:k})}
+  for(const k in SCRIPTS){const b=document.createElement('button');b.dataset.s=k;b.append(document.createElement('canvas'),SCRIPTS[k].name);b.onclick=()=>{S.script=k;S.land=SCRIPTS[k].land;sync();redraw(0)};document.querySelectorAll('.scripts')[SCRIPTS[k].climate&&!['donut','north_south','shuffle'].includes(k)?1:0].append(b);worker.postMessage({thumb:k})}
   const o=(v,t)=>new Option(t,v);$('civ').append(o(0,'Random'),...info.races.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(r=>o(r.id,`${r.name} (${r.leader})`)));
   $('difficulty').append(...info.diffs.map((d,i)=>o(i,d)));$('size').append(...info.sizes.map((z,i)=>o(i,`${z.name} (${z.w}×${z.h})`)),o(5,'Custom'));
   for(const[b,n]of RULES){const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.value=b;c.onchange=()=>{S.bits=c.checked?S.bits|1<<b:S.bits&~(1<<b);redraw()};l.append(c,n);$('rules').append(l)}
@@ -159,13 +172,13 @@ async function browse(){$('browse').disabled=true;$('why').textContent='';try{co
 $('use').onclick=choose;$('browse').onclick=browse;$('cancel').onclick=()=>ask(false);$('change').onclick=()=>{$('path').value=folder;ask(true)};$('path').onkeydown=e=>{if(e.key==='Enter')choose();if(e.key==='Escape'&&folder)ask(false)};
 async function make(){
   if(!view||busy)return;if(!folder){ask(true);return}
-  busy=true;clearTimeout(redraw.t);store();const o={...S};document.querySelectorAll('#side input,#side select,#side button,#bar button,#seed').forEach(e=>e.disabled=true);
+  const began=performance.now();busy=true;clearTimeout(redraw.t);store();const o={...S};document.querySelectorAll('#side input,#side select,#side button,#bar button,#seed').forEach(e=>e.disabled=true);
   try{
     say('Writing the save…');const m=await new Promise(k=>{written=k;worker.postMessage({make:o,save:true})});if(!m.saved)throw Error(m.error);
-    const me=info.races.find(x=>x.id===m.civ),name=await post('/keep',new Blob([`${SCRIPTS[o.script].name} - ${me.leader}\n`,m.saved]));
+    const me=info.races.find(x=>x.id===m.civ),name=await post('/keep',new Blob([`${SCRIPTS[o.script].name} - ${me.leader}\n`,m.saved]));took(view.ms,performance.now()-began);
     say(`Saved as "${name}". Start Civ 3, choose Load Game, and pick it. You are ${me.leader} of ${me.name}${cheats()?', with your cheat start':''}.`,'good')
   }catch(e){say(lost(e),'bad')}
-  document.querySelectorAll('#side input,#side select,#side button,#bar button,#seed').forEach(e=>e.disabled=false);busy=false;$('spoil').disabled=S.hide;$('wrap').disabled=!!SCRIPTS[S.script].sym;$('make').disabled=!view}
+  document.querySelectorAll('#side input,#side select,#side button,#bar button,#seed').forEach(e=>e.disabled=false);busy=false;$('spoil').disabled=S.hide;lock();$('make').disabled=!view}
 (async()=>{fetch(API+'/hold').catch(()=>{});try{const s=await(await fetch(API+'/settings')).json();if(SCRIPTS[s.script])S={...S,...s,mountains:s.mountains??s.hills??1,cheat:{...S.cheat,...s.cheat}}}catch{}
   setup();try{const f=await(await fetch(API+'/folder')).json();folder=f.folder;$('path').value=f.folder||f.guess;ask(!folder)}catch(e){say(lost(e),'bad')}})();
 </script></body></html>

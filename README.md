@@ -6,11 +6,15 @@ It writes the 4000 BC save itself. It does not run the game or read any of its f
 
 ## What it does
 
-- 22 map scripts: 16 world shapes and 6 climates.
+- 23 map scripts: 17 world shapes and 6 climates. One of them, Shuffle, leaves the land and the climate to the seed.
 - **Strategic balance:** every civ gets horses, iron, saltpeter and coal within 3 tiles of its start.
 - **Legendary start:** every civ gets two different luxuries, one within 2 tiles and another within 5.
 - Sea resources only where a city could work them.
 - Civ colors that are easy to tell apart, above all between neighbors.
+- **Common and rare luxuries:** four kinds are near about half the civs each, and every civ has one. The other four are near only a few civs.
+- **Custom settings:** turn volcanoes off, or put rare luxuries on some of the islands.
+- Recommends a number of AI civs for the land on the map, going by the land per civ in an ordinary game at 70% water.
+- Shows how long the map and the save took to make.
 - Civs, rivals, difficulty, AI aggression, barbarians, victory conditions and rules.
 - **Cheat start:** extra settlers, workers, explorers, modern armor and gold.
 
@@ -32,6 +36,7 @@ The result is `out/civ3-map-maker.exe`.
 | `save.js` | Writes the save file |
 | `facts.js` | What the standard rules decide |
 | `ui.html` | The page you see |
+| `icon.svg`, `icon.ico`, `icon.rc` | The icon: the drawing, the sizes Windows shows, and what puts it in the program |
 | `main.c` | The Windows program that serves the page on your own computer |
 
 Unofficial, and not connected to the makers of Civilization III or C3X. It contains no code or files from the game or from C3X. Several of the script ideas come from Civilization V map scripts; the code is our own.
