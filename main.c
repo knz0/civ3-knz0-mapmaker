@@ -35,7 +35,7 @@ static char* slurp(const WCHAR* p, DWORD* n) {
     HANDLE h = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     if (h == INVALID_HANDLE_VALUE) return NULL;
     DWORD size = GetFileSize(h, NULL), got = 0;
-    char* b = size && size < 100000 ? calloc(size + 1, 1) : NULL;
+    char* b = size && size < 1000000 ? calloc(size + 1, 1) : NULL;
     if (b && (!ReadFile(h, b, size, &got, NULL) || got != size)) { free(b); b = NULL; }
     CloseHandle(h);
     *n = size;
@@ -122,25 +122,33 @@ static void reply(SOCKET s, const char* code, const char* type, const void* b, i
 }
 static void text(SOCKET s, const char* code, const char* t) { reply(s, code, "text/plain; charset=utf-8", t, (int)strlen(t)); }
 
-/* a name, a line end, the save */
-static void keep(SOCKET s, const char* d, int len) {
-    char clean[80], file[140];
+/* A name, a line end, the save. The save gets that name, with a number if it is taken; own puts it in our folder in the save folder. */
+static void keep(SOCKET s, const char* d, int len, int own) {
+    static const char year[] = ", 4000 BC";
+    char clean[260], file[300];
     WCHAR name[LONGEST], dir[LONGEST], p[LONGEST];
-    const char* e = memchr(d, '\n', len < 200 ? len : 200);
-    int n = 0;
+    const char *e = memchr(d, '\n', len < 400 ? len : 400), *tail = "";
+    int n = 0, y = (int)strlen(year);
     if (!e || len - (e + 1 - d) < 1000 || memcmp(e + 1, "CIV3", 4)) { text(s, "400 Bad Request", "The save did not arrive whole."); return; }
-    for (const char* c = d; c < e && n < 70; c++) if ((unsigned char)*c >= 32 && !strchr("\\/:*?\"<>|", *c)) clean[n++] = *c;
+    for (const char* c = d; c < e && n < 240; c++) if ((unsigned char)*c >= 32 && !strchr("\\/:*?\"<>|", *c)) clean[n++] = *c;
+    while (n && (clean[n - 1] == ' ' || clean[n - 1] == '.')) n--;
     clean[n] = 0;
+    if (!n) { text(s, "400 Bad Request", "The save needs a name."); return; }
+    if (n > y && !strcmp(clean + n - y, year)) { clean[n - y] = 0; tail = year; }                          /* the number goes before the year */
     EnterCriticalSection(&g_cs); wcscpy(dir, g_saves); LeaveCriticalSection(&g_cs);
     if (!is_dir(dir)) { text(s, "409 Conflict", "The save folder is gone. Choose it again under Save folder."); return; }
+    if (own) {
+        join(p, dir, L"map-maker"); wcscpy(dir, p);
+        if (!is_dir(dir) && !CreateDirectoryW(dir, NULL)) { text(s, "500 Error", "The map-maker folder could not be made in the save folder."); return; }
+    }
     for (int i = 1; i < 1000; i++) {
-        if (i == 1) snprintf(file, sizeof file, "%s, 4000 BC", clean); else snprintf(file, sizeof file, "%s %d, 4000 BC", clean, i);
+        if (i == 1) snprintf(file, sizeof file, "%s%s", clean, tail); else snprintf(file, sizeof file, "%s %d%s", clean, i, tail);
         wide(name, file); wcscat(name, L".SAV");
         join(p, dir, name);
         if (spill(p, e + 1, len - (int)(e + 1 - d), CREATE_NEW)) { text(s, "200 OK", file); return; }        /* never over another save */
         if (GetLastError() != ERROR_FILE_EXISTS) break;
     }
-    text(s, "500 Error", "The save could not be written. Windows may not allow writing to the save folder, or the disk is full.");
+    text(s, "500 Error", "The save could not be written. Windows may not allow that name or writing to the save folder, or the disk is full.");
 }
 static void set_folder(SOCKET s, const char* d) {
     WCHAR p[LONGEST], t[LONGEST];
@@ -219,7 +227,8 @@ static DWORD WINAPI client(LPVOID x) {
         wide(p, d);
         if (InterlockedExchange(&g_browsing, 1)) text(s, "409 Conflict", "The folder window is already open.");
         else { if (browse(p)) utf8(o, sizeof o, p); InterlockedExchange(&g_browsing, 0); text(s, "200 OK", o); }
-    } else if (!strcmp(q, "keep") && post) keep(s, d, len);
+    } else if (!strcmp(q, "keep") && post) keep(s, d, len, 0);
+    else if (!strcmp(q, "keep-own") && post) keep(s, d, len, 1);
     else text(s, "404 Not Found", "Not found");
 out:
     free(b);

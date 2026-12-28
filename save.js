@@ -92,7 +92,7 @@ F.forEach((f,c)=>{army[c]=[...begins(o,c).units.slice(0,2),[f.king,kings],[2,f.s
   const sx=w.x[st[0]],sy=w.y[st[0]];
   u.i(0,o.aggression);const cn=u.p+8;u.tag('CNSL').i(228,1,-1,-1,-1).at(cn+144).i(5).at(cn+160).i(sx-2,sx+2,sy-4,sy+2,0,sx-8,sx+10,sy-12,sy+14,0,-1,-1,-1,-1,0,64*Math.max(0,sx-7),32*Math.max(0,sy-11));
   /* the world */
-  const good=facts.goods.map((_,g)=>w.good.reduce((a,v)=>a+(v===g),0)),b=o.barbarians,near=facts.sizes.map(z=>Math.abs(z.w*z.h-w.W*w.H)),size=near.indexOf(Math.min(...near));
+  const good=facts.goods.map((_,g)=>w.good.reduce((a,v)=>a+(v===g),0)),b=o.barbarians,size=sizeFor(o.ocn,w.W,w.H,L.reduce((a,b)=>a+b,0),n);
   u.tag('WRLD').i(2).h(nc).tag('WRLD').i(164,lc.length,w.H,Math.max(2,Math.floor(w.mindist)-2),n,Math.round(100*(1-L.reduce((a,b)=>a+b,0)/w.n)),0,w.W,-1,...st).r(-1,31-n).i(w.seed,(w.wrap?1:0)|4);
   u.tag('WRLD').i(52,3,1,b,b,1,1,0,0,3,1,3,1,size);
   const river=crossings(w),[TF,TX]=textures(w),top=new Map();units.forEach(([,,,s],k)=>top.set(s,k));

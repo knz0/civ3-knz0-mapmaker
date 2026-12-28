@@ -6,14 +6,20 @@ It writes the 4000 BC save itself. It does not run the game or read any of its f
 
 ## What it does
 
-- 23 map scripts: 17 world shapes and 6 climates. One of them, Shuffle, leaves the land and the climate to the seed.
-- **Strategic balance:** every civ gets horses, iron, saltpeter and coal within 3 tiles of its start.
-- **Legendary start:** every civ gets two different luxuries, one within 2 tiles and another within 5.
+- 27 map scripts: 3 vanilla maps, 18 custom shapes and 6 climates. One of them, Shuffle, leaves the land and the climate to the seed.
+- **Plus maps** (Pangaea+, Continents+, Archipelago+, Oval+): unclaimed lands, islands near and far, and two or three surprises the seed picks.
+- **Natural wonders:** a few rich spots away from every start, such as hills of gold or great fishing grounds. On for plus maps, a choice on others.
+- **Presets:** Vanilla, and your own.
+- **Strategic balance:** every civ gets the strategic resources you pick within 3 tiles of its start.
+- **Legendary start:** every civ gets 1 to 8 different luxuries: the first within 2 tiles, up to the fourth within 5, the rest within 8.
+- **OCN from land and civs:** the optimal number of cities follows the land each civ has, in the game's five steps, and so do research costs. It can also follow the map size, as in the ordinary game.
 - Sea resources only where a city could work them.
 - Civ colors that are easy to tell apart, above all between neighbors.
-- **Common and rare luxuries:** four kinds are near about half the civs each, and every civ has one. The other four are near only a few civs.
+- **Common and rare luxuries:** four kinds are near about half the civs each, and every civ has one. The other four are near only a few civs. Can be turned off.
 - **Custom settings:** turn volcanoes off, or put rare luxuries on some of the islands.
 - Recommends a number of civs for the land on the map, going by the land per civ in an ordinary game at 70% water.
+- A preview you can zoom and drag.
+- Name the save yourself, and keep the saves in a folder of their own.
 - Shows how long the map and the save took to make.
 - Civs, rivals, difficulty, AI aggression, barbarians, victory conditions and rules.
 - **Cheat start:** extra settlers, workers, explorers, modern armor and gold.
