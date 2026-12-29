@@ -29,15 +29,23 @@ const BET=[[[0,-2],[1,-1]],[[1,-1]],[[2,0],[1,-1]],[[2,0],[1,1]],[[1,1]],[[0,2],
 function sight(w){const K=Array.from({length:w.n},(_,i)=>w.kind(i)),G=k=>k===6||k===10?3:k===5?2:k>=11?0:1,B=k=>k===7||k===8?2:G(k),m=new Int32Array(w.n);
   for(let i=0;i<w.n;i++){let v=1;[1,2,3,4,5,6,7,0].forEach((k,b)=>{if(w.nb[k][i]>=0)v|=2<<b});const e=G(K[i]),x=w.x[i],y=w.y[i];RING.forEach(([a,b],k)=>{const t=w.at(x+a,y+b);if(t<0)return;if(BET[k].some(([c,d])=>{const j=w.at(x+c,y+d);if(j<0)return false;const o=B(K[j]);return o<e||o===0||G(K[t])>o}))v|=1<<k+9});m[i]=v}return m}
 /* who plays: the civs asked for, and random ones for the rest; each gets one of the map's starts at random */
-function players(o,random=Math.random){
-  const want=[o.civ,...Array.from({length:o.civs-1},(_,i)=>o.rivals[i]||0)],left=shuffled(FACTS.races.map(r=>r.id).filter(i=>!want.includes(i)),random);return want.map(i=>i||left.pop())}
+function players(o,random=Math.random,shore=99,inland=false){
+  const want=[o.civ,...Array.from({length:o.civs-1},(_,i)=>o.rivals[i]||0)],left=shuffled(FACTS.races.map(r=>r.id).filter(i=>!want.includes(i)),random),sails=i=>SEAFARING.includes(i),got=want.map(i=>i||left.pop());
+  /* no more seafaring civs than there are starts by the sea, as far as the random ones allow */
+  for(let k=got.length-1,over=got.filter(sails).length-shore;k>=0&&over>0;k--)if(!want[k]&&sails(got[k])){const j=left.findIndex(i=>!sails(i));if(j<0)break;got[k]=left.splice(j,1)[0];over--}
+  /* and a player who starts inland on Horror- does not draw one */
+  if(inland&&!o.civ&&sails(got[0])){const k=got.findIndex((i,k)=>k&&!want[k]&&!sails(i));if(k>0)[got[0],got[k]]=[got[k],got[0]];else{const j=left.findIndex(i=>!sails(i));if(j>=0)got[0]=left[j]}}
+  return got}
 const shuffled=(a,random=Math.random)=>{a=[...a];for(let i=a.length;i>1;){const j=Math.floor(random()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
 /* culturally linked starts: civs of one culture group near each other; found by swapping places while that helps */
 function seats(w,o,random=Math.random){
   /* on Horror- one start is meant for the player */
-  const kept=w.mine===undefined?0:1,at=[...(kept?[w.mine]:[]),...shuffled(w.starts.filter(i=>i!==w.mine),random)];if(!(o.bits>>6&1))return at;
-  const c=o.races.map(id=>FACTS.races.find(r=>r.id===id).culture),pull=a=>c.reduce((s,v,b)=>b!==a&&v===c[a]?s+gap(w,at[a],at[b]):s,0);
-  for(let better=true,t=0;better&&t<60;t++){better=false;for(let a=kept;a<at.length;a++)for(let b=kept;b<a;b++){if(c[a]===c[b])continue;const was=pull(a)+pull(b);[at[a],at[b]]=[at[b],at[a]];if(pull(a)+pull(b)<was-1e-6)better=true;else[at[a],at[b]]=[at[b],at[a]]}}
+  const kept=w.mine===undefined?0:1,at=[...(kept?[w.mine]:[]),...shuffled(w.starts.filter(i=>i!==w.mine),random)],sea=coastal(w),n=at.length,sails=o.races.map(id=>SEAFARING.includes(id)),swap=(a,b)=>{[at[a],at[b]]=[at[b],at[a]]};
+  /* seafaring civs start by the sea */
+  for(let a=kept;a<n;a++)if(sails[a]&&!sea[at[a]]){const b=at.findIndex((i,b)=>b>=kept&&!sails[b]&&sea[i]);if(b>=0)swap(a,b)}
+  if(!(o.bits>>6&1))return at;
+  const c=o.races.map(id=>FACTS.races.find(r=>r.id===id).culture),pull=a=>c.reduce((s,v,b)=>b!==a&&v===c[a]?s+gap(w,at[a],at[b]):s,0),fair=(a,b)=>!(sails[a]&&sea[at[a]]&&!sea[at[b]]);
+  for(let better=true,t=0;better&&t<60;t++){better=false;for(let a=kept;a<n;a++)for(let b=kept;b<a;b++){if(c[a]===c[b]||!fair(a,b)||!fair(b,a))continue;const was=pull(a)+pull(b);swap(a,b);if(pull(a)+pull(b)<was-1e-6)better=true;else swap(a,b)}}
   return at}
 /* what a civ begins with beyond its scout: [unit, how many]; the normal start unless it is the player's cheat start, or the AI gets it too */
 const NORMAL={settlers:1,workers:1,explorers:0,armor:0,gold:10};

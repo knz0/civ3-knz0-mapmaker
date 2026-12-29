@@ -74,6 +74,11 @@ const STANDARD={goods:FACTS.goods,sizes:FACTS.sizes,allowed:(t,g)=>FACTS.allowed
 /* How many AI civs suit a map with this much land: as much land for each civ as an ordinary game gives at that size, with
  * the civs the rules set for it (you are one of them) and 70% water. The range is 2 wide on small maps and 4 on large ones. */
 const WATER=.7;
+/* the civs with the seafaring trait, which start by the sea, and how many there will be in a game: the ones chosen, and as many of the random ones as is usual */
+const SEAFARING=[16,18,19,23,27,28,29];
+function seafarers(o){
+  const known=[o.civ,...Array.from({length:o.civs-1},(_,i)=>(o.rivals||[])[i]||0)],set=known.filter(Boolean),k=set.filter(i=>SEAFARING.includes(i)).length;
+  return k+Math.ceil((known.length-set.length)*(SEAFARING.length-k)/Math.max(1,FACTS.races.length-set.length))}
 function advice(W,H,land){
   const z=FACTS.sizes.map(s=>({tiles:s.w*s.h/2,room:s.w*s.h/2*(1-WATER)/s.civs})),t=W*H/2,k=z.findIndex(s=>s.tiles>=t);
   const room=k<0?z[z.length-1].room:k===0?z[0].room:z[k-1].room+(z[k].room-z[k-1].room)*(t-z[k-1].tiles)/(z[k].tiles-z[k-1].tiles);
@@ -83,4 +88,4 @@ function advice(W,H,land){
  * research. This picks the size that gives each civ about as much land in an ordinary game, or, by "size", the nearest in tiles. */
 function sizeFor(by,W,H,land,civs){
   const off=FACTS.sizes.map(s=>by==='size'?Math.abs(s.w*s.h-W*H):Math.abs(s.w*s.h/2*(1-WATER)/s.civs-land/civs));return off.indexOf(Math.min(...off))}
-if(typeof module!=='undefined')module.exports={FACTS,STANDARD,advice,sizeFor};
+if(typeof module!=='undefined')module.exports={SEAFARING,seafarers,FACTS,STANDARD,advice,sizeFor};
