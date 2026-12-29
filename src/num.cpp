@@ -113,9 +113,7 @@ int32_t __ieee754_rem_pio2(double x, double *y) {
    */
 
   static const double
-      zero = 0.00000000000000000000e+00,    /* 0x00000000, 0x00000000 */
       half = 5.00000000000000000000e-01,    /* 0x3FE00000, 0x00000000 */
-      two24 = 1.67772160000000000000e+07,   /* 0x41700000, 0x00000000 */
       invpio2 = 6.36619772367581382433e-01, /* 0x3FE45F30, 0x6DC9C883 */
       pio2_1 = 1.57079632673412561417e+00,  /* 0x3FF921FB, 0x54400000 */
       pio2_1t = 6.07710050650619224932e-11, /* 0x3DD0B461, 0x1A626331 */
@@ -125,9 +123,7 @@ int32_t __ieee754_rem_pio2(double x, double *y) {
       pio2_3t = 8.47842766036889956997e-32; /* 0x397B839A, 0x252049C1 */
 
   double z, w, t, r, fn;
-  double tx[3];
-  int32_t e0, i, j, nx, n, ix, hx;
-  uint32_t low;
+  int32_t i, j, n, ix, hx;
 
   z = 0;
   GET_HIGH_WORD(hx, x); /* high word of x */
